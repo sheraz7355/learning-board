@@ -5,9 +5,10 @@
 import { loadFromBlob, serializeAsJSON } from '@excalidraw/excalidraw';
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types';
 import type { El } from './elements';
+import type { LessonDoc } from '../engine/types';
 import { makeZip, readZip } from './zip';
 
-export type BoardMeta = { id: string; name: string; createdAt: number; updatedAt: number; lessonId?: string };
+export type BoardMeta = { id: string; name: string; createdAt: number; updatedAt: number; lessonId?: string; kind?: 'doc' };
 export type Board = BoardMeta & {
   elements: readonly El[];
   appState: { viewBackgroundColor?: string; gridModeEnabled?: boolean };
@@ -16,6 +17,14 @@ export type Board = BoardMeta & {
   notes: string[];
   /** The art style chosen for this board (learn/styles.ts). */
   style?: string;
+  /** A lesson board (engine/): rendered as an editorial column of blocks instead of the drawing canvas. */
+  doc?: LessonDoc;
+  /** The text it was imported from, for "Edit source". */
+  docSource?: string;
+  /** For a drawing board made by "Send to canvas": the lesson board it belongs to. */
+  canvasFor?: string;
+  /** For a lesson board: the drawing board its blocks are sent to. */
+  sketch?: string;
 };
 
 const DB = 'learning-board';
@@ -66,7 +75,7 @@ export async function getBoard(id: string): Promise<Board | null> {
 export async function saveBoard(board: Board): Promise<void> {
   const d = await db();
   const tx = d.transaction(['meta', 'boards'], 'readwrite');
-  const meta: BoardMeta = { id: board.id, name: board.name, createdAt: board.createdAt, updatedAt: board.updatedAt, lessonId: board.lessonId };
+  const meta: BoardMeta = { id: board.id, name: board.name, createdAt: board.createdAt, updatedAt: board.updatedAt, lessonId: board.lessonId, kind: board.doc ? 'doc' : undefined };
   tx.objectStore('meta').put(meta);
   tx.objectStore('boards').put(board);
   await done(tx);
@@ -90,13 +99,13 @@ export function blankBoard(name = 'Untitled board'): Board {
 /** A board as a .excalidraw file, with the learning notes alongside (other apps simply ignore them). */
 export function boardToFile(board: Board): Blob {
   const base = JSON.parse(serializeAsJSON(board.elements as never, board.appState as Partial<AppState> as never, board.files, 'local'));
-  base.learningBoard = { name: board.name, notes: board.notes, style: board.style, lessonId: board.lessonId };
+  base.learningBoard = { name: board.name, notes: board.notes, style: board.style, lessonId: board.lessonId, doc: board.doc, docSource: board.docSource, canvasFor: board.canvasFor };
   return new Blob([JSON.stringify(base, null, 2)], { type: 'application/json' });
 }
 
 export async function boardFromFile(file: File): Promise<Board> {
   const text = await file.text();
-  let extra: { name?: string; notes?: string[]; style?: string; lessonId?: string } = {};
+  let extra: { name?: string; notes?: string[]; style?: string; lessonId?: string; doc?: LessonDoc; docSource?: string; canvasFor?: string } = {};
   try { extra = JSON.parse(text)?.learningBoard ?? {}; } catch { /* not ours: fine */ }
   const scene = await loadFromBlob(new Blob([text], { type: 'application/json' }), null, null);
   const b = blankBoard(extra.name || file.name.replace(/\.(excalidraw|json)$/i, '') || 'Imported board');
@@ -108,6 +117,9 @@ export async function boardFromFile(file: File): Promise<Board> {
     notes: Array.isArray(extra.notes) ? extra.notes.map(String) : [],
     style: typeof extra.style === 'string' ? extra.style : undefined,
     lessonId: typeof extra.lessonId === 'string' ? extra.lessonId : undefined,
+    doc: extra.doc && typeof extra.doc === 'object' && Array.isArray(extra.doc.blocks) ? extra.doc : undefined,
+    docSource: typeof extra.docSource === 'string' ? extra.docSource : undefined,
+    canvasFor: typeof extra.canvasFor === 'string' ? extra.canvasFor : undefined,
   };
 }
 

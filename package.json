@@ -10,14 +10,27 @@
     "serve": "node server.mjs",
     "start": "npm run build && node server.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "skill": "LBX_SKILL=1 vitest run src/engine/dev/skill.test.ts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
+    "d3-array": "3.2.4",
+    "d3-chord": "3.0.1",
+    "d3-hierarchy": "3.1.2",
+    "d3-sankey": "0.12.3",
+    "d3-shape": "3.2.0",
+    "jsonrepair": "3.13.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/d3-array": "3.2.2",
+    "@types/d3-chord": "3.0.6",
+    "@types/d3-hierarchy": "3.1.7",
+    "@types/d3-sankey": "0.12.5",
+    "@types/d3-shape": "3.2.0",
+    "@types/node": "24.19.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",

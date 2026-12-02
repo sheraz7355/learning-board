@@ -1,0 +1,68 @@
+{
+  "lb": 1,
+  "title": "Kadane's algorithm finds the best subarray in one pass",
+  "thesis": "Keep a running sum. The moment it goes negative it can only hurt what comes next, so drop it and start again from the next element.",
+  "blocks": [
+    {
+      "intent": "process",
+      "flavor": "array-trace",
+      "title": "The running sum restarts twice on [-2, 1, -3, 4, -1, 2, 1]",
+      "takeaway": "The winning subarray starts at 4 because everything before it summed to less than zero.",
+      "data": {
+        "frames": [
+          { "cells": ["-2", "1", "-3", "4", "-1", "2", "1"], "pointers": { "i": 0 }, "mark": [0], "note": "cur = -2, best = -2" },
+          { "cells": ["-2", "1", "-3", "4", "-1", "2", "1"], "pointers": { "i": 1 }, "mark": [1], "note": "cur was negative, so restart: cur = 1, best = 1" },
+          { "cells": ["-2", "1", "-3", "4", "-1", "2", "1"], "pointers": { "i": 2 }, "mark": [1, 2], "note": "cur = 1 - 3 = -2, best stays 1" },
+          { "cells": ["-2", "1", "-3", "4", "-1", "2", "1"], "pointers": { "i": 3 }, "mark": [3], "note": "cur was negative, so restart: cur = 4, best = 4" },
+          { "cells": ["-2", "1", "-3", "4", "-1", "2", "1"], "pointers": { "i": 6 }, "mark": [3, 4, 5, 6], "note": "cur = 4 - 1 + 2 + 1 = 6, best = 6" }
+        ]
+      }
+    },
+    {
+      "intent": "change-over-time",
+      "flavor": "line-chart",
+      "title": "The running sum crashes; the best only climbs",
+      "takeaway": "best never goes down, so one pass is enough to keep the maximum.",
+      "data": {
+        "x": ["0", "1", "2", "3", "4", "5", "6"],
+        "series": [
+          { "name": "running sum", "values": [-2, 1, -2, 4, 3, 5, 6] },
+          { "name": "best so far", "values": [-2, 1, 1, 4, 4, 5, 6] }
+        ],
+        "focus": "running sum"
+      }
+    },
+    {
+      "intent": "comparison",
+      "flavor": "comparison-matrix",
+      "title": "Three ways to find the maximum subarray",
+      "takeaway": "Kadane keeps the brute force answer but drops the repeated work.",
+      "data": {
+        "columns": ["Brute force", "Prefix sums", "Kadane"],
+        "rows": [
+          { "label": "Time", "cells": ["O(n³)", "O(n²)", "O(n)"] },
+          { "label": "Extra space", "cells": ["O(1)", "O(n)", "O(1)"] },
+          { "label": "Passes over the array", "cells": ["many", "many", "one"] },
+          { "label": "Handles all negatives", "cells": ["✓", "✓", "✓ if best starts at a[0]"] }
+        ],
+        "highlight": "Kadane"
+      }
+    },
+    {
+      "intent": "recall",
+      "flavor": "predict-reveal",
+      "title": "Predict it before you run it",
+      "takeaway": "Start best at the first element, not at 0, or an all-negative array returns a wrong 0.",
+      "data": {
+        "questions": [
+          {
+            "q": "For [-3, -1, -2], what should Kadane return?",
+            "choices": ["0", "-1", "-6"],
+            "answer": 1,
+            "why": "With every element negative, the best subarray is the single largest element: -1."
+          }
+        ]
+      }
+    }
+  ]
+}

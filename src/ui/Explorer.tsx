@@ -420,7 +420,7 @@ export function Explorer(p: Props) {
           <input type="checkbox" className="lb-tick" tabIndex={-1} checked={ticked} disabled={insidePicked(n.key) || !!lesson?.error}
             onClick={(e) => e.stopPropagation()} onChange={() => togglePick(n.key)} aria-label={`Select ${n.name}`} />
         )}
-        <Icon kind={n.folder ? (isOpen ? 'open' : 'folder') : isLesson ? 'lesson' : 'board'} />
+        <Icon kind={n.folder ? (isOpen ? 'open' : 'folder') : isLesson || boardById.get(n.key.slice(2))?.kind === 'doc' ? 'lesson' : 'board'} />
         {renaming?.key === n.key ? (
           <input
             className="lb-t-rename"

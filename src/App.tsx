@@ -25,6 +25,20 @@ import { ShortcutsPanel } from './ui/ShortcutsPanel';
 import { scaleOf, type TextSize } from './ink/textSize';
 import { installColorWheel } from './ui/colorWheel';
 import { actionFor, comboFromEvent, formatCombo, hasModifier, KeysContext, loadBindings, saveBindings, type ActionId, type Bindings } from './ui/shortcuts';
+import { LessonView } from './engine/view/LessonView';
+import { ImportPanel } from './engine/view/ImportPanel';
+import { Gallery } from './engine/view/Gallery';
+import { toPayload } from './engine/ingest';
+import type { Block, LessonDoc } from './engine/types';
+import { sendToSketch } from './board/sketch';
+import { palFor, paletteVars } from './engine/view/render';
+
+/** Pasted text that looks like a lesson payload (so a paste on the board opens Import instead of making a text box). */
+const looksLikePayload = (t: string) => /```\s*learning-?board/i.test(t) || (/"blocks"\s*:/.test(t) && /"flavou?r"\s*:/.test(t));
+const docDarkPref = () => {
+  try { const v = localStorage.getItem('lb:docTheme'); if (v) return v === 'dark'; } catch { /* private mode */ }
+  try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; }
+};
 
 type Panel = 'none' | 'steps' | 'help' | 'style' | 'keys';
 type Snap = { key: number; x: number; y: number; w: number; h: number };
@@ -71,6 +85,11 @@ export default function App() {
   const highlighter = useRef<{ color: string; opacity: number; width: number } | null>(null);
   const [styling, setStyling] = useState(false);
   const [packing, setPacking] = useState(false);
+  // Lesson boards (engine/): import panel, flavor gallery, their own light/dark choice and a small toast.
+  const [importing, setImporting] = useState<{ text: string } | null>(null);
+  const [gallery, setGallery] = useState(false);
+  const [docDark, setDocDark] = useState(docDarkPref);
+  const [docToast, setDocToast] = useState<{ msg: string; open?: string } | null>(null);
   const [keys, setKeys] = useState<Bindings>(loadBindings);
   const keysRef = useRef(keys);
   keysRef.current = keys;
@@ -130,7 +149,9 @@ export default function App() {
   // ── Saving: a moment after the last change, in this browser ────────────────
   const flushSave = useCallback(async () => {
     const b = boardRef.current;
-    if (!api || !b) return;
+    if (saveTimer.current && b?.doc) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    // A lesson board saves itself (saveDoc); the canvas API may still be the last drawing board's.
+    if (!api || !b || b.doc) return;
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     const st = api.getAppState();
     const next: Board = {
@@ -289,10 +310,12 @@ export default function App() {
     api.setActiveTool({ type: 'freedraw' });
   }, [api, toast]);
 
-  // "/" bar: a block (array, list, tree, …) or a command (tidy, clean).
+  // "/" bar: a block (array, list, tree, …) or a command (tidy, clean, import).
   const runCommand = useCallback((cmd: string): string | null => {
-    if (!api) return 'Not ready yet';
     const word = cmd.split(/\s+/)[0].toLowerCase();
+    if (word === 'import' || word === 'paste' || word === 'lesson') { setImporting({ text: '' }); return null; }
+    if (word === 'visuals' || word === 'flavors' || word === 'gallery') { setGallery(true); return null; }
+    if (!api) return 'Not ready yet';
     if (word === 'tidy') { doTidy(); return null; }
     if (word === 'clean' || word === 'cleanup') { doCleanUp(); return null; }
     if (word === 'highlight' || word === 'highlighter') { toggleHighlighter(); return null; }
@@ -625,6 +648,71 @@ export default function App() {
     }
   }, [open, toast]);
 
+  // ── Lesson boards: made from a pasted payload, saved directly (no canvas) ─────
+  const createLesson = useCallback(async (doc: LessonDoc, source: string, mode: 'new' | 'replace') => {
+    const cur = boardRef.current;
+    setImporting(null);
+    if (mode === 'replace' && cur?.doc) {
+      const b: Board = { ...cur, doc, docSource: source, updatedAt: Date.now() };
+      boardRef.current = b;
+      setBoard(b);
+      await saveBoard(b);
+      setDocToast({ msg: 'Lesson replaced' });
+      return;
+    }
+    const b: Board = { ...blankBoard(doc.title), doc, docSource: source };
+    await saveBoard(b);
+    const curKey = cur?.lessonId && lessons.some((l) => l.id === cur.lessonId) ? `l:${cur.lessonId}` : `b:${cur?.id}`;
+    const where = parentOf(tree, curKey, curKey.startsWith('l:') ? tree.lessonsHome : ROOT);
+    if (where !== ROOT) changeTree((t) => move(t, [`b:${b.id}`], where));
+    await open(b);
+  }, [open, tree, lessons, changeTree]);
+
+  const saveDoc = useCallback(async (doc: LessonDoc) => {
+    const cur = boardRef.current;
+    if (!cur?.doc) return;
+    const b: Board = { ...cur, doc, updatedAt: Date.now() };
+    boardRef.current = b;
+    setBoard(b);
+    await saveBoard(b);
+  }, []);
+
+  const sendBlock = useCallback(async (block: Block) => {
+    const cur = boardRef.current;
+    if (!cur?.doc) return;
+    try {
+      const r = await sendToSketch(cur, block);
+      if (!r) { setDocToast({ msg: 'This block stays in the lesson view (it is interactive)' }); return; }
+      if (r.lesson !== cur) { boardRef.current = { ...r.lesson, doc: cur.doc }; setBoard(boardRef.current); }
+      if (r.created) {
+        const where = parentOf(tree, `b:${cur.id}`, ROOT);
+        if (where !== ROOT) changeTree((t) => move(t, [`b:${r.sketch.id}`], where));
+      }
+      setBoards(await listBoards());
+      setDocToast({ msg: `Added to “${r.sketch.name}”`, open: r.sketch.id });
+    } catch (e) {
+      setDocToast({ msg: e instanceof Error ? `Could not send it: ${e.message}` : 'Could not send it' });
+    }
+  }, [tree, changeTree]);
+
+  // Leaving the canvas for a lesson board: forget the canvas API so nothing writes through it.
+  useEffect(() => { if (board?.doc) setApi(null); }, [board?.id, board?.doc]);
+  useEffect(() => { if (!docToast) return; const t = setTimeout(() => setDocToast(null), 4200); return () => clearTimeout(t); }, [docToast]);
+  // Paste a payload anywhere on a lesson board (outside a text field) → Import, already filled in.
+  useEffect(() => {
+    if (!board?.doc || importing) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (!text.trim()) return;
+      e.preventDefault();
+      setImporting({ text });
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [board?.doc, importing]);
+
   const setNote = useCallback((step: number, text: string) => {
     if (!boardRef.current) return;
     const notes = boardRef.current.notes.slice();
@@ -658,22 +746,63 @@ export default function App() {
 
   if (!board || !initialData) return <div className="lb-loading">Learning Board</div>;
 
+  const panelDark = board.doc ? docDark : dark;
+  const lessonExtras = (
+    <>
+      {importing && (
+        <ImportPanel
+          initial={importing.text}
+          dark={panelDark}
+          canReplace={!!board.doc}
+          onCreate={(doc, source, mode) => void createLesson(doc, source, mode)}
+          onClose={() => setImporting(null)}
+          onGallery={() => setGallery(true)}
+        />
+      )}
+      {gallery && <Gallery dark={panelDark} onClose={() => setGallery(false)} />}
+    </>
+  );
+
   const hint = (id: ActionId) => (keys[id] ? ` (${formatCombo(keys[id])})` : '');
 
   return (
     <KeysContext.Provider value={keys}>
     <div className={`lb-app${explorer ? ' with-explorer' : ''}`} style={{ ['--lb-explorer-w' as string]: `${explorerW}px` }}>
       <div className="lb-editor">
+        {board.doc ? (
+          <LessonView
+            doc={board.doc}
+            boardId={board.id}
+            dark={docDark}
+            onDoc={(d) => void saveDoc(d)}
+            onSend={(b) => void sendBlock(b)}
+            topbar={(
+              <>
+                <button type="button" className="lbx-btn" onClick={toggleExplorer} aria-pressed={explorer} title={`Your boards and lessons${keys.boards ? ` (${formatCombo(keys.boards)})` : ''}`} style={{ maxWidth: 280 }}>☰ <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{board.name}</span></button>
+                <span className="lbx-crumb" />
+                <button type="button" className="lbx-btn" onClick={() => setImporting({ text: board.docSource ?? toPayload(board.doc!) })} title="See or edit the payload this lesson was made from">Edit source</button>
+                <button type="button" className="lbx-btn" onClick={() => setGallery(true)}>Visuals</button>
+                <button type="button" className="lbx-btn" onClick={() => { setDocDark((d) => { try { localStorage.setItem('lb:docTheme', d ? 'light' : 'dark'); } catch { /* private mode */ } return !d; }); }} aria-label={docDark ? 'Light theme' : 'Dark theme'} title={docDark ? 'Light theme' : 'Dark theme'}>{docDark ? '☀' : '☾'}</button>
+                <button type="button" className="lbx-btn primary" onClick={() => setImporting({ text: '' })} title="Paste a lesson from Gemini or any AI">Import lesson</button>
+              </>
+            )}
+          />
+        ) : (<>
         <Excalidraw
           key={board.id}
           excalidrawAPI={setApi}
           initialData={initialData as never}
           onChange={onChange as never}
           onPointerUpdate={ink.onPointerUpdate as never}
+          onPaste={(data) => {
+            if (data.text && looksLikePayload(data.text)) { setImporting({ text: data.text }); return false; }
+            return true;
+          }}
           renderTopRightUI={() => (
             <div className="lb-top">
               <button type="button" className={`lb-btn${explorer ? ' on' : ''}`} onClick={toggleExplorer} aria-pressed={explorer} title={`Your boards and lessons${hint('boards')}`}>☰ {board.name}</button>
               <button type="button" className="lb-btn" onClick={() => setCmdOpen(true)} title="Add an array, list, tree, stack, queue, graph… (/)">＋ Blocks</button>
+              <button type="button" className="lb-btn" onClick={() => setImporting({ text: '' })} title="Paste a lesson from Gemini or any AI: it becomes a lesson board">⇣ Import lesson</button>
               <button type="button" className="lb-btn" onClick={() => setPanel((p) => (p === 'style' ? 'none' : 'style'))} title="Art style for the whole board">🎨 Style</button>
               <button type="button" className="lb-btn" onClick={() => setPanel((p) => (p === 'steps' ? 'none' : 'steps'))} title="Steps and what to say">Steps{stepInfo.last ? ` (${stepInfo.last})` : ''}</button>
               <button type="button" className="lb-btn primary" onClick={() => void play()} title={`Play step by step${hint('play')}`}>▶ Play</button>
@@ -736,6 +865,14 @@ export default function App() {
             onAlternative={(v) => { if (api && alts) { replaceText(api, alts.textId, v); setAlts(null); } }}
           />
         )}
+        </>)}
+        {docToast && (
+          <div className="lbx-doc lbx-toast" role="status" style={paletteVars(palFor(board.doc ? docDark : dark))}>
+            {docToast.msg}
+            {docToast.open && <button type="button" onClick={() => { const id = docToast.open!; setDocToast(null); void openById(id); }}>Open</button>}
+          </div>
+        )}
+        {lessonExtras}
       </div>
       {explorer && (
         <Explorer

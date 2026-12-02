@@ -56,6 +56,8 @@ export function CommandBar({ onRun, onClose }: { onRun: (cmd: string) => string 
         ))}
         <li><button type="button" onClick={() => run('tidy')}><code>tidy</code></button><span>line up the selected boxes{hint('tidy')}</span></li>
         <li><button type="button" onClick={() => run('clean')}><code>clean</code></button><span>perfect every rough shape{hint('clean')}</span></li>
+        <li><button type="button" onClick={() => run('import')}><code>import</code></button><span>paste a lesson from Gemini or any AI</span></li>
+        <li><button type="button" onClick={() => run('visuals')}><code>visuals</code></button><span>browse the lesson visuals</span></li>
       </ul>
       <p className="lb-hint">Enter adds it in the middle of the screen · ↑ earlier commands · Esc closes</p>
     </div>

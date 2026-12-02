@@ -87,6 +87,26 @@ made of*, *How Learning Board was built, step by step*, and *How a messy circle 
 recognizer's algorithm: resampling, the recursive RDP corner search, fitting). The format, and how a new lesson
 appears live, are in [docs/LESSONS.md](docs/LESSONS.md).
 
+## Lesson boards from any AI (Gemini, ChatGPT, Claude…)
+
+1. Once: **⇣ Import lesson → Copy AI rules**, and give that text to the AI (or attach
+   [`LEARNING_BOARD_SKILL.md`](LEARNING_BOARD_SKILL.md) to a Gemini Gem / custom instructions).
+2. Ask your question, then say **"format this for my learning board"**. It answers with one
+   ` ```learning-board ` block.
+3. Copy the whole answer and paste it on the board (⌘V / Ctrl+V), or **⇣ Import lesson**, or `/` → `import`.
+   It is read on this computer: no AI is called while it draws.
+
+You get a **lesson board**: a column of blocks, each one a visual picked from 100+ flavors (charts, systems
+diagrams, mental models, and interactive blocks like flashcards, quizzes, what-if sliders and code
+dissectors). Slightly broken JSON is repaired, a bad block shows as an error card while the rest still draw,
+and the board checks that no two blocks in a row use the same kind of visual. On each block: **Data** (the
+numbers as a table), **Swap visual** (another flavor for the same data), **Send to canvas** (adds it as an
+image to the lesson's own drawing board, to draw on). **Visuals** shows every flavor with an example.
+
+`npm run skill` rebuilds `LEARNING_BOARD_SKILL.md` from the registry (a test fails if it is out of date).
+The engine is in `src/engine/`: `ingest.ts` (extract → repair → validate → lint), `shapes.ts` (the data
+shapes), `flavors/` (the registry), `prims/` (the renderers), `view/` (the lesson view, import, gallery).
+
 ## For developers
 
 | Command | What it does |
