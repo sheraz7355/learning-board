@@ -2,6 +2,7 @@
 // the blocks, what was repaired, what to check. Then it becomes a lesson board.
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { BorderBeam } from 'border-beam';
 import '../engine.css';
 import SKILL from '../../../LEARNING_BOARD_SKILL.md?raw';
 import { FLAVOR_BY_ID, FLAVORS } from '../flavors';
@@ -126,7 +127,10 @@ export function ImportPanel({ initial = '', dark, canReplace, onCreate, onClose,
           <input ref={fileInput} type="file" accept=".json,.md,.txt,.markdown,application/json,text/*" hidden onChange={(e) => { if (e.target.files) void readFiles(e.target.files); e.target.value = ''; }} />
           <span className="lbx-spacer" />
           {canReplace && <button type="button" className="lbx-btn" disabled={!ready} onClick={() => create('replace')}>Replace this lesson</button>}
-          <button type="button" className="lbx-btn primary" disabled={!ready} onClick={() => create('new')} title="⌘/Ctrl + Enter">Create lesson board</button>
+          {/* Pulse beam only once the payload is ready: it says "this is the next step". The pulse type ships its own reduced-motion off-switch. */}
+          <BorderBeam size="pulse-inner" colorVariant="mono" theme={dark ? 'dark' : 'light'} strength={0.7} active={ready} className="lbx-cta-beam">
+            <button type="button" className="lbx-btn primary" disabled={!ready} onClick={() => create('new')} title="⌘/Ctrl + Enter">Create lesson board</button>
+          </BorderBeam>
         </footer>
       </div>
     </div>

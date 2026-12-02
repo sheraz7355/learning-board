@@ -28,9 +28,14 @@ If the user asks a normal question, answer normally. Use these rules only for bo
       "title": "What this block shows, stated as a claim",
       "takeaway": "The one thing the learner should conclude from THIS visual.",
       "note": "Optional, at most two sentences of context.",
+      "deepDive": "Optional: the longer explanation for a learner who wants more (≤ 2000 chars).",
+      "glossary": [
+        { "term": "head-of-line blocking", "meaning": "One plain sentence: what it is.", "intuition": "A concrete picture, or why it exists." }
+      ],
       "data": { … exactly the data shape of the flavor … }
     }
-  ]
+  ],
+  "glossary": [ { "term": "…", "meaning": "…", "intuition": "…" } ]
 }
 ```
 ````
@@ -45,6 +50,25 @@ If the user asks a normal question, answer normally. Use these rules only for bo
 - Labels are short: about 3 words for diagram nodes and about 24 characters for chart labels. Put the
   explanation in `takeaway`/`note`, not in labels.
 - Use the real names from the user's question: their code, their servers, their exam topic.
+
+## Concept dictionary (glossary)
+
+The app underlines every glossary term where it first appears in a block's `takeaway`, `note` or `deepDive`;
+hovering or clicking shows the definition, and a "Key terms" strip lists them under the block.
+
+- **Every teaching block gets a `glossary`** of **2–4** terms: the non-obvious CS, maths, hardware or domain words
+  a learner would stumble on in *that* block (e.g. *head-of-line blocking*, *datagram*, *idempotent*,
+  *stack frame*, *amortized*). Recall blocks (quiz, flashcards, cloze…) may skip it.
+- **Only hard words.** Never define everyday words ("data", "fast") or a term the block's title already explains.
+- **Write the term exactly as it appears** in the block's `takeaway`, `note` or `deepDive`, so it can be
+  highlighted. A plural in the text is fine ("datagrams" matches "datagram").
+- `meaning`: **one plain sentence, no jargon**. Never define a term with another undefined term.
+- `intuition`: **a concrete mental picture, or why the thing exists** ("like a single-lane road: one stalled car
+  stops everyone behind it").
+- **No repeats.** Define a term once. A term used across several blocks goes in the root `glossary` instead
+  (≤ 12 terms); it is highlighted in every block and in the thesis.
+- `deepDive` is optional: the extra explanation for a curious learner (mechanism, edge case, history). Plain
+  paragraphs separated by a blank line; no markdown headings.
 
 ## Routing: intent first, then flavor
 
@@ -371,13 +395,13 @@ The shortest real example of each shape (from the flavor named). Copy the struct
 {
   "lb": 1,
   "title": "Kadane's algorithm finds the best subarray in one pass",
-  "thesis": "Keep a running sum. The moment it goes negative it can only hurt what comes next, so drop it and start again from the next element.",
+  "thesis": "Keep a running sum. The moment it goes negative it can only hurt what comes next, so drop it and start again; one O(n) pass is enough.",
   "blocks": [
     {
       "intent": "process",
       "flavor": "array-trace",
       "title": "The running sum restarts twice on [-2, 1, -3, 4, -1, 2, 1]",
-      "takeaway": "The winning subarray starts at 4 because everything before it summed to less than zero.",
+      "takeaway": "The winning subarray starts at 4 because the running sum before it was below zero.",
       "data": {
         "frames": [
           {
@@ -475,7 +499,20 @@ The shortest real example of each shape (from the flavor named). Copy the struct
             "note": "cur = 4 - 1 + 2 + 1 = 6, best = 6"
           }
         ]
-      }
+      },
+      "glossary": [
+        {
+          "term": "running sum",
+          "meaning": "The total of the elements in the current stretch of the array, updated one element at a time.",
+          "intuition": "A tally you keep in your head while walking along the array, and wipe clean when it turns against you."
+        },
+        {
+          "term": "subarray",
+          "meaning": "A run of neighbouring elements taken from the array without skipping any.",
+          "intuition": "Cutting one continuous slice out of a loaf; you cannot take slice 2 and slice 5 without 3 and 4."
+        }
+      ],
+      "deepDive": "Why is dropping a negative prefix always safe? Any subarray that starts earlier contains that prefix, and adding a negative number can only make a sum smaller.\n\nSo at every index the best subarray ending there either extends the previous one or starts fresh: max(a[i], cur + a[i]). That one comparison is the whole algorithm."
     },
     {
       "intent": "change-over-time",
@@ -567,7 +604,15 @@ The shortest real example of each shape (from the flavor named). Copy the struct
           }
         ],
         "highlight": "Kadane"
-      }
+      },
+      "glossary": [
+        {
+          "term": "prefix sums",
+          "meaning": "A second array where each position holds the total of everything up to it.",
+          "intuition": "Mile markers on a road: the distance between two markers is one subtraction."
+        }
+      ],
+      "note": "Prefix sums make any range total one subtraction, but you still try every pair of ends."
     },
     {
       "intent": "recall",
@@ -589,6 +634,13 @@ The shortest real example of each shape (from the flavor named). Copy the struct
         ]
       }
     }
+  ],
+  "glossary": [
+    {
+      "term": "O(n)",
+      "meaning": "The work grows in step with the input: twice the elements, about twice the time.",
+      "intuition": "Reading a book once, cover to cover, instead of re-reading earlier chapters for every new page."
+    }
   ]
 }
 ```
@@ -600,4 +652,6 @@ The shortest real example of each shape (from the flavor named). Copy the struct
 - [ ] Every `flavor` id is copied exactly from the catalog, and every `data` matches that flavor's shape.
 - [ ] No two consecutive blocks share a family.
 - [ ] Every block has a claim `title` and a `takeaway` the visual proves.
+- [ ] Every teaching block has a `glossary` of 2–4 hard terms that appear verbatim in its text, each with a
+      jargon-free `meaning` and a concrete `intuition`.
 - [ ] The board ends with an active (recall or exploration) block.

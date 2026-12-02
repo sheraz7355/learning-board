@@ -25,6 +25,10 @@ export type Block = {
   takeaway?: string;
   /** At most ~2 sentences under the visual. */
   note?: string;
+  /** Optional longer explanation, collapsed under "Go deeper". */
+  deepDive?: string;
+  /** 2–4 non-obvious terms used in this block, highlighted where they appear. */
+  glossary?: GlossaryEntry[];
   /** Validated, coerced data for the flavor's shape. */
   data: unknown;
   /** Set when the block could not be validated: rendered as an error card with its raw JSON. */
@@ -32,12 +36,17 @@ export type Block = {
   raw?: unknown;
 };
 
+/** A term the learner may not know: what it is (one plain sentence) and a concrete picture of it. */
+export type GlossaryEntry = { term: string; meaning: string; intuition?: string };
+
 export type LessonDoc = {
   lb: typeof PAYLOAD_VERSION;
   title: string;
   thesis?: string;
   /** Where it came from (e.g. "gemini"), free text. */
   source?: string;
+  /** Terms used across the whole board (highlighted in every block). */
+  glossary?: GlossaryEntry[];
   blocks: Block[];
 };
 

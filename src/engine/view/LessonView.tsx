@@ -6,6 +6,7 @@ import '../engine.css';
 import { lint } from '../ingest';
 import type { Block, LessonDoc } from '../types';
 import { BlockFrame, IssueLine } from './BlockFrame';
+import { Glossed, KeyTerms } from './Glossary';
 import { palFor, paletteVars } from './render';
 
 export function LessonView({ doc, boardId, dark, topbar, onDoc, onSend }: {
@@ -25,7 +26,8 @@ export function LessonView({ doc, boardId, dark, topbar, onDoc, onSend }: {
         <header className="lbx-head">
           <p className="lbx-kicker">Lesson · {doc.blocks.length} block{doc.blocks.length === 1 ? '' : 's'} · {families} visual{families === 1 ? '' : 's'}{doc.source ? ` · from ${doc.source}` : ''}</p>
           <h1 className="lbx-title">{doc.title}</h1>
-          {doc.thesis && <p className="lbx-thesis">{doc.thesis}</p>}
+          {doc.thesis && <p className="lbx-thesis"><Glossed text={doc.thesis} terms={doc.glossary ?? []} /></p>}
+          {doc.glossary && <KeyTerms entries={doc.glossary} label="Terms used in this lesson" />}
           {boardIssues.length > 0 && <div className="lbx-lint">{boardIssues.map((x, i) => <IssueLine key={i} issue={x} />)}</div>}
         </header>
         {doc.blocks.map((b, i) => (
@@ -36,6 +38,7 @@ export function LessonView({ doc, boardId, dark, topbar, onDoc, onSend }: {
             pal={pal}
             issues={issues.filter((x) => x.block === i)}
             stateKey={`${boardId}:${b.id}`}
+            boardTerms={doc.glossary}
             onSwap={(f) => swap(b.id, f)}
             onSend={() => onSend(b)}
           />

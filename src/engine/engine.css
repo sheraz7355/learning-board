@@ -139,3 +139,42 @@
   .lbx-shell { position: static; overflow: visible; }
   .lbx-block { break-inside: avoid; }
 }
+
+/* ── Concept dictionary: highlighted terms, their popover, the Key terms strip, Go deeper ───────────── */
+.lbx-term-wrap { position: relative; display: inline; }
+.lbx-doc .lbx-term {
+  display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; cursor: help;
+  text-decoration: underline dotted; text-decoration-color: var(--x-ink2); text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+.lbx-doc .lbx-term:hover, .lbx-doc .lbx-term[aria-expanded='true'] { text-decoration-color: var(--x-accent); }
+.lbx-term-pop {
+  --dx: 0px;
+  position: absolute; z-index: 12; left: 50%; top: calc(100% + 8px); transform: translateX(calc(-50% + var(--dx)));
+  width: max-content; max-width: min(320px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--x-axis); background: var(--x-surface); color: var(--x-ink);
+  font-size: 13px; line-height: 1.45; font-weight: 400; text-align: left; white-space: normal;
+}
+.lbx-term-pop b { font-size: 12px; letter-spacing: 0.02em; }
+.lbx-term-int { color: var(--x-ink2); }
+.lbx-term-int i { font-style: normal; font-weight: 600; color: var(--x-ink); }
+.lbx-terms, .lbx-deep { margin-top: 12px; border-top: 1px solid var(--x-grid); padding-top: 8px; }
+.lbx-terms summary, .lbx-deep summary { cursor: pointer; font-size: 12.5px; color: var(--x-ink2); padding: 4px 0; list-style-position: inside; }
+.lbx-terms summary:hover, .lbx-deep summary:hover { color: var(--x-ink); }
+.lbx-terms dl { margin: 6px 0 2px; display: grid; gap: 8px; }
+.lbx-terms dl > div { display: grid; grid-template-columns: minmax(110px, 0.32fr) 1fr; gap: 12px; font-size: 13px; line-height: 1.5; }
+.lbx-terms dt { font-weight: 600; }
+.lbx-terms dd { margin: 0; }
+.lbx-deep p { font-size: 14px; line-height: 1.6; margin: 8px 0 0; max-width: 64ch; text-wrap: pretty; }
+.lbx-head .lbx-terms { margin-top: 18px; }
+@media (max-width: 720px) { .lbx-terms dl > div { grid-template-columns: 1fr; gap: 2px; } }
+@media (prefers-reduced-motion: no-preference) { .lbx-term-pop { animation: lbx-pop 0.12s ease-out; } }
+@keyframes lbx-pop { from { opacity: 0; } to { opacity: 1; } }
+
+/* Buttons: pressed and primary-hover states match the canvas top bar (lb-btn .on / .primary:hover). */
+.lbx-btn[aria-pressed='true'] { border-color: var(--x-ink); background: var(--x-mutedFill); }
+.lbx-btn.primary:not(:disabled):hover { border-color: var(--x-ink); filter: brightness(1.12); }
+.lbx-btn > span { min-width: 0; }
+
+/* "Create lesson board" sits inside a pulse-inner BorderBeam, which clips its box: draw the focus ring inside. */
+.lbx-cta-beam { display: inline-flex; border-radius: 8px; }
+.lbx-doc .lbx-cta-beam .lbx-btn:focus-visible { outline-offset: -4px; outline-color: var(--x-surface); }

@@ -377,3 +377,7 @@ body { background: var(--lb-bg); color: var(--lb-ink); font-family: system-ui, -
   .lb-explorer { width: min(var(--lb-explorer-w, 300px), calc(100vw - 48px)); box-shadow: var(--lb-shadow); }
   .lb-ex-resize { display: none; }
 }
+
+/* "Reading your writing…": room for the 20px thinking orb that joins after 2 s. */
+.lb-reading { display: inline-flex; align-items: center; gap: 6px; }
+.lb-reading canvas { flex: none; margin: -3px 0; }

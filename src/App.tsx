@@ -31,6 +31,7 @@ import { Gallery } from './engine/view/Gallery';
 import { toPayload } from './engine/ingest';
 import type { Block, LessonDoc } from './engine/types';
 import { sendToSketch } from './board/sketch';
+import { ThinkingOrb } from 'thinking-orbs';
 import { palFor, paletteVars } from './engine/view/render';
 
 /** Pasted text that looks like a lesson payload (so a paste on the board opens Import instead of making a text box). */
@@ -781,7 +782,7 @@ export default function App() {
                 <button type="button" className="lbx-btn" onClick={toggleExplorer} aria-pressed={explorer} title={`Your boards and lessons${keys.boards ? ` (${formatCombo(keys.boards)})` : ''}`} style={{ maxWidth: 280 }}>☰ <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{board.name}</span></button>
                 <span className="lbx-crumb" />
                 <button type="button" className="lbx-btn" onClick={() => setImporting({ text: board.docSource ?? toPayload(board.doc!) })} title="See or edit the payload this lesson was made from">Edit source</button>
-                <button type="button" className="lbx-btn" onClick={() => setGallery(true)}>Visuals</button>
+                <button type="button" className="lbx-btn" onClick={() => setGallery(true)} title="Browse every visual a lesson can use">Visuals</button>
                 <button type="button" className="lbx-btn" onClick={() => { setDocDark((d) => { try { localStorage.setItem('lb:docTheme', d ? 'light' : 'dark'); } catch { /* private mode */ } return !d; }); }} aria-label={docDark ? 'Light theme' : 'Dark theme'} title={docDark ? 'Light theme' : 'Dark theme'}>{docDark ? '☀' : '☾'}</button>
                 <button type="button" className="lbx-btn primary" onClick={() => setImporting({ text: '' })} title="Paste a lesson from Gemini or any AI">Import lesson</button>
               </>
@@ -843,7 +844,7 @@ export default function App() {
             <div className="lb-hold-label" style={{ left: cHold.x, top: cHold.y }}>keep holding C — correcting</div>
           </>
         )}
-        {busy === 'text' && !cHold && <div className="lb-hold-label" style={{ left: '50%', top: 70 }}>Reading your writing…</div>}
+        {busy === 'text' && !cHold && <ReadingLabel />}
         {cmdOpen && <CommandBar onRun={runCommand} onClose={() => setCmdOpen(false)} />}
         {ink.ring && <div className="lb-ring" style={{ left: ink.ring.x, top: ink.ring.y }} aria-hidden="true" />}
         {sel && !playing && (
@@ -940,5 +941,18 @@ export default function App() {
       )}
     </div>
     </KeysContext.Provider>
+  );
+}
+
+// Handwriting recognition goes over the network. The label shows at once; the orb joins only if the wait
+// reaches 2 s (shorter waits would just flash it). The pill is always light green, so the orb's ink is pinned light.
+function ReadingLabel() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 2000); return () => clearTimeout(t); }, []);
+  return (
+    <div className="lb-hold-label lb-reading" role="status" style={{ left: '50%', top: 70 }}>
+      {slow && <ThinkingOrb state="working" size={20} theme="light" aria-hidden="true" />}
+      Reading your writing…
+    </div>
   );
 }

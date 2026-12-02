@@ -4,12 +4,15 @@
 import { useState } from 'react';
 import { FLAVOR_BY_ID, FLAVORS } from '../flavors';
 import { describeShape } from '../shapes';
-import type { Block, Issue, Palette } from '../types';
+import type { Block, GlossaryEntry, Issue, Palette } from '../types';
 import { canExport } from './exportSvg';
+import { Glossed, KeyTerms } from './Glossary';
 import { BlockVisual, useWidth } from './render';
 
-export function BlockFrame({ block, index, pal, issues, stateKey, onSwap, onSend }: {
+export function BlockFrame({ block, index, pal, issues, stateKey, boardTerms = [], onSwap, onSend }: {
   block: Block; index: number; pal: Palette; issues: Issue[]; stateKey?: string;
+  /** The lesson's board-wide glossary: highlighted here too (the block's own terms win). */
+  boardTerms?: GlossaryEntry[];
   onSwap?: (flavorId: string) => void; onSend?: () => void;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -30,6 +33,9 @@ export function BlockFrame({ block, index, pal, issues, stateKey, onSwap, onSend
     );
   }
 
+  const own = block.glossary ?? [];
+  const terms = [...own, ...boardTerms.filter((g) => !own.some((o) => o.term.toLowerCase() === g.term.toLowerCase()))];
+  const marked = new Set<string>(); // each term is underlined once per block, at its first appearance
   const swaps = FLAVORS.filter((f) => f.id !== flavor.id && f.shape === flavor.shape);
   const suggested = new Set(issues.flatMap((x) => x.suggest ?? []));
   swaps.sort((a, b) => Number(suggested.has(b.id)) - Number(suggested.has(a.id)) || Number(b.intents.includes(block.intent!)) - Number(a.intents.includes(block.intent!)));
@@ -43,8 +49,15 @@ export function BlockFrame({ block, index, pal, issues, stateKey, onSwap, onSend
       <div className="lbx-visual" ref={ref}>
         <BlockVisual block={block} pal={pal} width={width} stateKey={stateKey} />
       </div>
-      {block.takeaway && <p className="lbx-takeaway">{block.takeaway}</p>}
-      {block.note && <p className="lbx-note">{block.note}</p>}
+      {block.takeaway && <p className="lbx-takeaway"><Glossed text={block.takeaway} terms={terms} skip={marked} /></p>}
+      {block.note && <p className="lbx-note"><Glossed text={block.note} terms={terms} skip={marked} /></p>}
+      {block.deepDive && (
+        <details className="lbx-deep">
+          <summary>Go deeper</summary>
+          {block.deepDive.split(/\n{2,}/).map((para, i) => <p key={i}><Glossed text={para} terms={terms} skip={marked} /></p>)}
+        </details>
+      )}
+      <KeyTerms entries={own} />
       {issues.length > 0 && <div className="lbx-issues">{issues.map((x, i) => <IssueLine key={i} issue={x} onSwap={onSwap} />)}</div>}
       <div className="lbx-actions">
         <button type="button" className="lbx-act" aria-pressed={show === 'data'} onClick={() => setShow((s) => (s === 'data' ? 'none' : 'data'))}>Data</button>

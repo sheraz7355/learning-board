@@ -129,3 +129,23 @@ describe('registry', () => {
     for (const [shape, fams] of byShape) if (shape !== 'spectrum' && FLAVORS.filter((f) => f.shape === shape).length >= 3) expect(fams.size, shape).toBeGreaterThan(1);
   });
 });
+
+describe('glossary', () => {
+  test('block and root glossaries are read, with aliases and shorthand', () => {
+    const r = ingest(JSON.stringify({
+      title: 't', glossary: { 'O(n)': 'grows with input' },
+      blocks: [{ ...line, deepDive: 'More detail.', glossary: [{ word: 'p95', definition: '95% of requests are faster than this.', analogy: 'the slowest of the fast' }, { term: 'p95', meaning: 'dup' }] }],
+    }));
+    expect(errors(r.issues)).toEqual([]);
+    const b = r.doc!.blocks[0];
+    expect(b.glossary).toEqual([{ term: 'p95', meaning: '95% of requests are faster than this.', intuition: 'the slowest of the fast' }]);
+    expect(b.deepDive).toBe('More detail.');
+    expect(r.doc!.glossary?.[0].term).toBe('O(n)');
+  });
+  test('a bad glossary entry is skipped with a warning, the block still renders', () => {
+    const r = ingest(JSON.stringify({ title: 't', blocks: [{ ...line, glossary: [{ term: 'x' }, { term: 'ok', meaning: 'fine' }] }] }));
+    expect(r.doc!.blocks[0].broken).toBeUndefined();
+    expect(r.doc!.blocks[0].glossary).toEqual([{ term: 'ok', meaning: 'fine', intuition: undefined }]);
+    expect(r.issues.some((i) => i.level === 'warn' && /Glossary entry skipped/.test(i.msg))).toBe(true);
+  });
+});

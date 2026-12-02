@@ -6,12 +6,36 @@
 import { jsonrepair } from 'jsonrepair';
 import { FLAVOR_BY_ID, FLAVORS, resolveFlavor, siblings } from './flavors';
 import { INTENT_IDS } from './intents';
-import { describeShape, validateShape } from './shapes';
-import { PAYLOAD_VERSION, type Block, type Flavor, type Intent, type Issue, type LessonDoc } from './types';
+import { arr, describeShape, obj, opt, str, validateShape } from './shapes';
+import { PAYLOAD_VERSION, type Block, type Flavor, type GlossaryEntry, type Intent, type Issue, type LessonDoc } from './types';
 
 export type IngestResult = { doc: LessonDoc | null; issues: Issue[]; repaired: boolean };
 
-const META = new Set(['id', 'flavor', 'intent', 'title', 'takeaway', 'note', 'data', 'type', 'kind', 'visual', 'template', 'chart', 'flavour', 'heading', 'insight', 'caption', 'family', 'group']);
+const META = new Set(['id', 'flavor', 'intent', 'title', 'takeaway', 'note', 'data', 'type', 'kind', 'visual', 'template', 'chart', 'flavour', 'heading', 'insight', 'caption', 'family', 'group',
+  'glossary', 'terms', 'keyTerms', 'key_terms', 'dictionary', 'deepDive', 'deep_dive', 'deepdive', 'details', 'more']);
+
+const GLOSSARY_ENTRY = obj({ term: str(60), meaning: str(300), intuition: opt(str(300)) }, {
+  term: ['word', 'name', 'key', 'concept'],
+  meaning: ['definition', 'def', 'what', 'means', 'explanation'],
+  intuition: ['analogy', 'picture', 'why', 'example', 'mentalModel', 'mental_model'],
+});
+
+/** A glossary list, leniently: bad entries are dropped with a warning (never breaking the block), duplicates merged. */
+export function readGlossary(raw: unknown, issues: Issue[], block: number | undefined, max: number): GlossaryEntry[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  // { "TCP": "meaning…" } is a common shorthand.
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const o = raw as Record<string, unknown>;
+    if (!('term' in o)) raw = Object.entries(o).map(([term, v]) => (v && typeof v === 'object' ? { term, ...(v as object) } : { term, meaning: v }));
+  }
+  const local: Issue[] = [];
+  const list = arr(GLOSSARY_ENTRY, 0, 40)(raw, 'glossary', { issues: local, block }) ?? [];
+  for (const x of local) if (x.level === 'error') issues.push({ ...x, level: 'warn', msg: `Glossary entry skipped: ${x.msg}` });
+  const seen = new Set<string>();
+  const out = list.filter((g) => g.term && g.meaning && !seen.has(g.term.toLowerCase()) && seen.add(g.term.toLowerCase()));
+  if (out.length > max) issues.push({ level: 'warn', block, msg: `Kept the first ${max} of ${out.length} glossary terms`, hint: 'Define only the 2–4 terms a learner would actually stumble on.' });
+  return out.length ? out.slice(0, max) : undefined;
+}
 
 /** Pull the payload text out of a chat answer: a ```learning-board fence, any fence holding "blocks", or the outermost braces. */
 export function extract(raw: string): string {
@@ -90,6 +114,7 @@ export function ingest(raw: string): IngestResult {
     title,
     thesis: text(pick(t, ['thesis', 'summary', 'oneLine', 'tldr', 'answer', 'subtitle']), 400),
     source: text(pick(t, ['source', 'model', 'by']), 60),
+    glossary: readGlossary(pick(t, ['glossary', 'terms', 'keyTerms', 'key_terms', 'dictionary']), issues, undefined, 30),
     blocks,
   };
   issues.push(...lint(doc));
@@ -112,6 +137,8 @@ function normalizeBlock(rb: unknown, i: number, issues: Issue[], usedIds: Set<st
     title: text(pick(rb, ['title', 'heading']), 140),
     takeaway: text(pick(rb, ['takeaway', 'insight', 'caption']), 240),
     note: text(rb.note, 600),
+    deepDive: text(pick(rb, ['deepDive', 'deep_dive', 'deepdive', 'details', 'more']), 2000),
+    glossary: readGlossary(pick(rb, ['glossary', 'terms', 'keyTerms', 'key_terms', 'dictionary']), issues, i, 8),
   };
   if (!rawFlavor) {
     issues.push({ level: 'error', block: i, msg: `Block ${i + 1} has no "flavor"`, hint: 'Every block needs a flavor id from the catalog, e.g. "slopegraph".' });
@@ -209,7 +236,7 @@ export function swapFlavor(doc: LessonDoc, blockId: string, flavorId: string): L
 /** The doc back as a clean payload (for "Edit source" and copying). */
 export function toPayload(doc: LessonDoc): string {
   return JSON.stringify({
-    lb: doc.lb, title: doc.title, thesis: doc.thesis,
-    blocks: doc.blocks.map((b) => (b.broken ? b.raw : { intent: b.intent, flavor: b.flavor, title: b.title, takeaway: b.takeaway, note: b.note, data: b.data })),
+    lb: doc.lb, title: doc.title, thesis: doc.thesis, glossary: doc.glossary,
+    blocks: doc.blocks.map((b) => (b.broken ? b.raw : { intent: b.intent, flavor: b.flavor, title: b.title, takeaway: b.takeaway, note: b.note, deepDive: b.deepDive, glossary: b.glossary, data: b.data })),
   }, null, 2);
 }
