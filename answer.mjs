@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the answer to a question asked on the whiteboard page; the open page shows it live.
-//   node /Users/apple/learning-board/answer.mjs <question id> [--lesson <lesson id>] < answer.txt
+//   node /Users/apple/Personal/learning-board/answer.mjs <question id> [--lesson <lesson id>] < answer.txt
 // The answer text comes on stdin (plain text, line breaks kept). --lesson adds an "Open lesson"
 // button for lessons/<lesson id>.json. Writing again replaces the earlier answer.
 // Exit 0 = written, 1 = refused (bad arguments, unknown question id, empty answer).

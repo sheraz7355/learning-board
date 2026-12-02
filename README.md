@@ -54,8 +54,21 @@ npm start
 | Ctrl/⌘ + Z | Undo. A perfected shape goes back to your original ink |
 | Scroll, pinch, Ctrl/⌘ + scroll | Move around and zoom; Space + drag pans |
 
-**☰ Boards** (top right) has your boards: new, rename, delete, **Download** (a `.excalidraw` file to keep or
-share; it also opens on excalidraw.com) and **Open file**. **?** shows all of this, plus two switches:
+**Boards** (**Shift+Tab**, or **☰** at the top right) open as a file tree on the left, beside the board:
+- **Folders:** make one with the folder button, then drag boards onto it, or use **⋯ → Move to…**. Folders can
+  hold folders. Drag between rows to put things in your own order. Removing a folder keeps what was inside it.
+- **Nothing jumps:** the list is never re-sorted by "last edited". Opening a board only highlights it, and the
+  tree comes back where you left it. Its folder opens by itself if needed.
+- **Tidy up:** boards named like lectures (`L4 · …`, `L13b · …`, `Lecture 7 …`) get a one-click offer to go into
+  *Lecture 1, Lecture 2…* folders, part a before part b. Lessons that share a prefix (`OS · …`) go together too.
+- **Find** (the box at the top): type `lecture 4` or `semaphore`; Enter opens the first match.
+- **Keyboard:** ↑ ↓ move, → / ← open and close folders, Enter opens, F2 renames, Esc closes.
+- **New board** goes in the folder you are in and asks for its name. **⋯** on a row: rename, move, download,
+  delete. **⋯** at the top: download this board, **Open file** (`.excalidraw` or `.zip`), **Select several** (move
+  them together, or download them as one `.zip` that keeps the folders).
+- A lesson you opened is one row (the lesson), not a second copy among your boards.
+
+**?** shows all of this, plus two switches:
 - **Hold to perfect:** on by default.
 - **Perfect every shape automatically:** off by default, so letters like O and l stay as you wrote them.
 

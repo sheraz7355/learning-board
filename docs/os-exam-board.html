@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS Exam Learning Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a kanban-style board, three columns by difficulty (hard → easy), each card a topic you can open for flashcards. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #18202e;
+  --muted: #5c6678;
+  --line: #dde2ea;
+  --accent: #2f55d4;
+  --accent-soft: #e7edfd;
+  --hard: #c8372d; --hard-soft: #fbe9e7;
+  --mid: #b86e00; --mid-soft: #fdf1dc;
+  --easy: #1f8a52; --easy-soft: #e2f4ea;
+  --code-bg: #f0f2f6;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151d; --surface: #1a202b; --ink: #e8ecf3; --muted: #9aa4b6; --line: #2c3442;
+    --accent: #7d9bff; --accent-soft: #232d48;
+    --hard: #ff7d70; --hard-soft: #3a2224; --mid: #f0b452; --mid-soft: #382c18; --easy: #5fd194; --easy-soft: #1b3326;
+    --code-bg: #141922; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151d; --surface: #1a202b; --ink: #e8ecf3; --muted: #9aa4b6; --line: #2c3442;
+  --accent: #7d9bff; --accent-soft: #232d48;
+  --hard: #ff7d70; --hard-soft: #3a2224; --mid: #f0b452; --mid-soft: #382c18; --easy: #5fd194; --easy-soft: #1b3326;
+  --code-bg: #141922; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+code, pre { font-family: var(--font-mono); font-size: 13px; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 48px; display: grid; gap: 22px; }
+
+header.top { display: grid; gap: 14px; grid-template-columns: 1fr auto; align-items: end; }
+header.top h1 { font-size: clamp(26px, 4vw, 36px); }
+header.top p { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+.progress { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; min-width: 260px; display: grid; gap: 8px; }
+.progress .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.progress strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; display: flex; }
+.bar span { display: block; height: 100%; transition: width .3s; }
+.bar .b-conf { background: var(--easy); }
+.bar .b-learn { background: var(--mid); }
+
+.plan { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+.plan h2 { font-size: 15px; letter-spacing: .02em; }
+.chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.chain .step { background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: 99px; font-weight: 500; }
+.chain .arrow { color: var(--muted); }
+.plan p { margin: 0; color: var(--muted); font-size: 13px; }
+
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.col { display: grid; gap: 12px; }
+.col-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px 6px; border-bottom: 3px solid var(--c); }
+.col-head h2 { font-size: 18px; color: var(--c); }
+.col-head span { font-size: 12px; color: var(--muted); }
+.col.hard { --c: var(--hard); --cs: var(--hard-soft); }
+.col.mid { --c: var(--mid); --cs: var(--mid-soft); }
+.col.easy { --c: var(--easy); --cs: var(--easy-soft); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 10px; padding: 14px 14px 12px; display: grid; gap: 9px; }
+.card.done { opacity: .72; }
+.card-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.card h3 { font-size: 17px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+.tag { padding: 1px 8px; border-radius: 99px; background: var(--code-bg); color: var(--muted); font-weight: 500; }
+.tag.part { background: var(--cs); color: var(--c); }
+.dots { display: inline-flex; gap: 3px; flex-shrink: 0; padding-top: 6px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.dots i.on { background: var(--c); }
+.why { margin: 0; font-size: 13.5px; }
+.nail { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
+.hook { font-size: 12.5px; background: var(--accent-soft); color: var(--accent); padding: 6px 9px; border-radius: 7px; }
+.hook b { font-weight: 600; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 5px 11px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); color: #fff; }
+.status { border-radius: 99px; padding: 4px 11px; font-size: 12.5px; font-weight: 500; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.status[data-s="1"] { background: var(--mid-soft); color: var(--mid); border-color: transparent; }
+.status[data-s="2"] { background: var(--easy-soft); color: var(--easy); border-color: transparent; }
+
+/* Detail dialog */
+dialog { border: none; padding: 0; border-radius: 14px; width: min(760px, calc(100% - 32px)); max-height: calc(100% - 40px); background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(10, 14, 22, .55); }
+.dlg { display: grid; gap: 18px; padding: 22px 24px 26px; }
+.dlg-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dlg-head h2 { font-size: 24px; }
+.dlg section { display: grid; gap: 8px; }
+.dlg h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-family: var(--font-body); font-weight: 600; }
+.dlg ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; max-width: 68ch; }
+.traps li::marker { color: var(--hard); }
+pre { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; margin: 0; overflow-x: auto; line-height: 1.45; }
+table { border-collapse: collapse; font-size: 13.5px; width: 100%; }
+.tbl { overflow-x: auto; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+td.num { font-variant-numeric: tabular-nums; }
+
+.gantt { display: grid; gap: 4px; }
+.gantt .label { font-size: 12.5px; display: flex; justify-content: space-between; color: var(--muted); }
+.gantt .label b { color: var(--ink); font-weight: 600; }
+.gbar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.gbar div { display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-family: var(--font-mono); color: #fff; border-right: 1px solid rgba(255,255,255,.5); min-width: 0; overflow: hidden; }
+.gbar div:last-child { border-right: none; }
+.gticks { position: relative; height: 16px; font-size: 10.5px; color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.gticks span { position: absolute; transform: translateX(-50%); }
+.gticks span:first-child { transform: none; }
+.gticks span:last-child { transform: translateX(-100%); }
+.p1 { background: #2f55d4; } .p2 { background: #c8372d; } .p3 { background: #1f8a52; } .p4 { background: #8a4fd0; } .p5 { background: #b86e00; }
+
+.flash { display: grid; gap: 8px; }
+.fc { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.fc button { width: 100%; text-align: left; background: none; border: none; padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; font-weight: 500; }
+.fc button:hover { background: var(--code-bg); }
+.fc button span.hint { color: var(--muted); font-size: 12px; font-weight: 400; flex-shrink: 0; }
+.fc .ans { padding: 0 12px 11px; color: var(--ink); font-size: 14px; display: none; }
+.fc.open .ans { display: block; }
+.fc.open button span.hint { color: var(--accent); }
+.flash-tools { display: flex; gap: 8px; }
+
+footer { color: var(--muted); font-size: 12.5px; }
+.practice { display: grid; gap: 14px; }
+.practice > h2 { font-size: 24px; }
+.pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pbox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; align-content: start; }
+.pbox h3 { font-size: 16px; }
+.pbox ol, .pbox ul { margin: 0; padding-left: 20px; display: grid; gap: 7px; font-size: 14px; }
+.pbox .note { margin: 0; font-size: 13px; color: var(--muted); }
+.links a { color: var(--accent); font-weight: 500; }
+.probs { display: grid; gap: 8px; }
+details { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+summary { cursor: pointer; font-size: 14px; }
+summary b { font-weight: 600; }
+.sol { padding-top: 10px; display: grid; gap: 8px; font-size: 14px; }
+.sol p { margin: 0; max-width: 72ch; }
+@media (max-width: 900px) { .pgrid { grid-template-columns: 1fr; } }
+
+@media (max-width: 900px) { .board { grid-template-columns: 1fr; } header.top { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>OS Exam Learning Board</h1>
+      <p>All 11 topics from your Q&amp;A sheet, ranked from hardest to easiest. Hard topics need code from memory, proofs or calculations. Open a card for the key material and flashcards, and mark your progress as you go.</p>
+    </div>
+    <div class="progress" aria-live="polite">
+      <div class="row"><span>Your progress</span><strong id="progText">0 / 11 confident</strong></div>
+      <div class="bar"><span class="b-conf" id="barConf"></span><span class="b-learn" id="barLearn"></span></div>
+      <div class="row"><span id="progLearn">0 learning</span><button class="btn" id="resetBtn" type="button">Reset</button></div>
+    </div>
+  </header>
+
+  <div class="plan">
+    <h2>Suggested study order for the hard topics</h2>
+    <div class="chain">
+      <span class="step">Critical Section</span><span class="arrow">→</span>
+      <span class="step">Mutual Exclusion</span><span class="arrow">→</span>
+      <span class="step">Peterson's</span><span class="arrow">→</span>
+      <span class="step">Semaphores</span>
+      <span class="arrow">&nbsp;&nbsp;then&nbsp;&nbsp;</span>
+      <span class="step">Criteria</span><span class="arrow">→</span>
+      <span class="step">FCFS / SJF / RR</span><span class="arrow">→</span>
+      <span class="step">Priority</span>
+    </div>
+    <p>Each topic in a chain builds on the one before it. Learn the three critical-section rules first because Peterson's proof uses them. Learn the waiting-time formulas before you draw Gantt charts.</p>
+  </div>
+
+  <main class="board" id="board"></main>
+
+  <section class="practice" aria-labelledby="pracTitle">
+    <h2 id="pracTitle">How to practise</h2>
+    <div class="pgrid">
+      <div class="pbox">
+        <h3>Daily routine (about 60 minutes)</h3>
+        <ol>
+          <li><b>Blank-page recall (15 min).</b> Close everything and write Peterson's code and the producer-consumer code from memory. Check them against the cards and mark each line you got wrong in red.</li>
+          <li><b>One numerical (20 min).</b> Solve one scheduling problem below by hand, then check your Gantt chart in a simulator.</li>
+          <li><b>Flashcards (15 min).</b> Go through the Hard column first. Move a topic to Confident only after two days in a row with no mistakes.</li>
+          <li><b>Teach it (10 min).</b> Explain one long answer out loud as if teaching a friend, e.g. "why the three proofs of Peterson's hold". Wherever you get stuck, that's your gap.</li>
+        </ol>
+        <p class="note">Spacing: revisit each Hard topic 1, 3 and 7 days after you first learn it. A day or two before the exam, do one timed past paper.</p>
+      </div>
+      <div class="pbox">
+        <h3>How to practise each kind of topic</h3>
+        <ul>
+          <li><b>Code topics</b> (Peterson's, semaphores, test_and_set): write the code by hand, then trace two processes step by step on paper, interleaving their lines.</li>
+          <li><b>Calculation topics</b> (FCFS, SJF, RR, priority): make up 4 processes with arrival times, solve them with all four algorithms, and check your answers in a simulator.</li>
+          <li><b>Definition topics</b> (criteria, intro, concurrency): flashcards only, and say each answer out loud before you reveal it.</li>
+          <li><b>"Which requirement is broken?" questions:</b> for every method in the mutual exclusion table, say which of mutual exclusion, progress or bounded waiting it fails.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pbox">
+      <h3>Practice problems (answers hidden)</h3>
+      <div class="probs">
+        <details>
+          <summary><b>1. Scheduling with arrival times.</b> P1 (arrival 0, burst 8), P2 (1, 4), P3 (2, 9), P4 (3, 5). Find the average waiting time for FCFS, non-preemptive SJF, SRTF and RR with q = 4.</summary>
+          <div class="sol">
+            <div class="tbl"><table>
+              <tr><th>Algorithm</th><th>Gantt chart</th><th>Waiting P1, P2, P3, P4</th><th>Average</th></tr>
+              <tr><td>FCFS</td><td><code>P1 0-8 | P2 8-12 | P3 12-21 | P4 21-26</code></td><td class="num">0, 7, 10, 18</td><td class="num">8.75</td></tr>
+              <tr><td>SJF</td><td><code>P1 0-8 | P2 8-12 | P4 12-17 | P3 17-26</code></td><td class="num">0, 7, 15, 9</td><td class="num">7.75</td></tr>
+              <tr><td>SRTF</td><td><code>P1 0-1 | P2 1-5 | P4 5-10 | P1 10-17 | P3 17-26</code></td><td class="num">9, 0, 15, 2</td><td class="num">6.5</td></tr>
+              <tr><td>RR q=4</td><td><code>P1 0-4 | P2 4-8 | P3 8-12 | P4 12-16 | P1 16-20 | P3 20-24 | P4 24-25 | P3 25-26</code></td><td class="num">12, 3, 15, 17</td><td class="num">11.75</td></tr>
+            </table></div>
+            <p>Method: waiting time = completion − arrival − burst. With arrival times, SRTF beats SJF because P1 is preempted at t = 1.</p>
+          </div>
+        </details>
+        <details>
+          <summary><b>2. Peterson's trace.</b> P0 runs flag[0] = true; turn = 1. Then P1 runs flag[1] = true; turn = 0. Which process enters the critical section first, and why?</summary>
+          <div class="sol"><p><b>P0 enters.</b> turn is now 0, so P0's condition (flag[1] &amp;&amp; turn == 1) is false. P1 waits because flag[0] &amp;&amp; turn == 0 is true. Rule: whichever process writes turn <i>last</i> waits.</p></div>
+        </details>
+        <details>
+          <summary><b>3. Counting semaphore.</b> S = 3 with the blocking implementation. Five processes call wait(S), then one calls signal(S). What is S, and how many processes are blocked?</summary>
+          <div class="sol"><p>After the five waits, S = 3 − 5 = −2, so 2 processes are blocked. After the signal, S = −1 and one process is woken, leaving <b>1 blocked</b>. A negative value tells you how many processes are waiting.</p></div>
+        </details>
+        <details>
+          <summary><b>4. Spot the bug.</b> A producer does wait(mutex); wait(empty); add item; signal(mutex); signal(full). What can go wrong?</summary>
+          <div class="sol"><p><b>Deadlock.</b> When the buffer is full, the producer holds mutex and blocks on empty. The consumer then blocks on wait(mutex), so it can never free a slot. Fix: wait(empty) must come before wait(mutex).</p></div>
+        </details>
+        <details>
+          <summary><b>5. Preemptive priority.</b> P1 (arrival 0, burst 5, priority 3), P2 (1, 3, 1), P3 (2, 1, 2). Lower number = higher priority. Draw the Gantt chart and find the average waiting time.</summary>
+          <div class="sol"><p><code>P1 0-1 | P2 1-4 | P3 4-5 | P1 5-9</code>. Waiting: P1 = 9 − 0 − 5 = 4, P2 = 0, P3 = 5 − 2 − 1 = 2. <b>Average = 6 / 3 = 2</b>.</p></div>
+        </details>
+      </div>
+    </div>
+
+    <div class="pbox">
+      <h3>Online help</h3>
+      <ul class="links">
+        <li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/">Operating Systems: Three Easy Pieces (OSTEP)</a>. A free, very readable textbook. Read the chapters on CPU scheduling, locks and semaphores, which cover the same topics as your sheet.</li>
+        <li><a href="https://github.com/remzi-arpacidusseau/ostep-homework">OSTEP homework simulators</a>. The book's own practice programs. <code>scheduler.py</code> generates random scheduling problems and checks your answers.</li>
+        <li><a href="https://github.com/mNik033/SchedulingAlgorithms-Web">Scheduling algorithms visualiser</a>. Shows Gantt charts and computes waiting and turnaround times, so you can check your hand-drawn charts.</li>
+        <li><a href="https://gateoverflow.in/1990/gate2014-2-31">GATE Overflow: semaphore producer-consumer question (GATE 2014)</a>. An exam-style deadlock question with worked answers. Search the site for "Peterson" and "round robin" to find more.</li>
+        <li><a href="https://engineeringhulk.com/cs-it/operating-systems/synchronisation/">Process synchronisation revision page</a>. Covers the critical section, semaphores and monitors, with deadlock examples.</li>
+        <li><a href="https://www.cct.lsu.edu/~kosar/csc4103-spring07/slides/06_Process_Synchronization_I.pdf">LSU lecture slides: Process Synchronization</a>. Covers Peterson's solution and the bounded buffer, step by step.</li>
+        <li><a href="https://github.com/xxyzz/ostep-hw">OSTEP homework solutions (community)</a>. Use these only to check your work after you've tried the problems.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>Difficulty rating: ●●●●● = needs memorised code, a proof or calculations · ●○○○○ = definitions only. Progress is saved in this browser only.</footer>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+function gantt(title, avg, segs, total) {
+  var bars = segs.map(function (s) {
+    var w = ((s[2] - s[1]) / total * 100).toFixed(3);
+    return '<div class="' + s[0].toLowerCase() + '" style="width:' + w + '%" title="' + s[0] + ' ' + s[1] + '–' + s[2] + '">' + (s[2] - s[1] >= 2 ? s[0] : '') + '</div>';
+  }).join('');
+  var ticks = [0].concat(segs.map(function (s) { return s[2]; }));
+  var seen = {};
+  var t = ticks.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; })
+    .filter(function (x, i, arr) { return i === 0 || i === arr.length - 1 || (x / total) - (arr[i - 1] / total) > 0.06; })
+    .map(function (x) { return '<span style="left:' + (x / total * 100) + '%">' + x + '</span>'; }).join('');
+  return '<div class="gantt"><div class="label"><b>' + title + '</b><span>' + avg + '</span></div><div class="gbar">' + bars + '</div><div class="gticks">' + t + '</div></div>';
+}
+
+var TOPICS = [
+  {
+    id: 'peterson', n: 1, title: "Peterson's Solution", part: 'Long Q', diff: 'hard', score: 5,
+    why: "You must write the algorithm from memory and prove all three requirements. The line turn = j, which hands the turn to the other process, feels backwards at first.",
+    nail: ["Code: flag[i] = true; turn = j; while (flag[j] && turn == j);", "Proof of mutual exclusion, progress and bounded waiting", "Its three limitations"],
+    hook: "<b>Memory hook:</b> \"I want in, but you go first.\"",
+    detail: '<pre>do {\n    flag[i] = true;      // I want to enter\n    turn = j;            // but let the other go first\n    while (flag[j] &amp;&amp; turn == j)\n        ;                // busy wait\n    /* CRITICAL SECTION */\n    flag[i] = false;     // I am done\n    /* REMAINDER SECTION */\n} while (true);</pre>' +
+      '<div class="tbl"><table><tr><th>Requirement</th><th>One-line proof</th></tr>' +
+      '<tr><td>Mutual exclusion</td><td>Both inside would need turn == i and turn == j at the same time. That is impossible because turn holds one value.</td></tr>' +
+      '<tr><td>Progress</td><td>If Pj is not interested, flag[j] is false and Pi enters straight away. If both are interested, turn picks one.</td></tr>' +
+      '<tr><td>Bounded waiting</td><td>To re-enter, Pj must set turn = i, so Pi waits at most one turn.</td></tr></table></div>',
+    traps: ["Writing turn = i instead of turn = j. You give the turn away, you don't take it.", "Forgetting the && in the while condition. You wait only if the other process wants in AND it is their turn.", "Limitations: it works for only 2 processes, it busy-waits, and CPU instruction reordering breaks it unless you use memory barriers."],
+    cards: [
+      ["What is Peterson's solution?", "A software solution to the critical section problem for two processes. It uses the shared variables flag[2] and turn and needs no special hardware."],
+      ["What do flag[] and turn mean?", "flag[i] = true means Pi wants to enter its critical section. turn = i means it is Pi's turn to enter."],
+      ["Which three requirements does it satisfy?", "Mutual exclusion, progress and bounded waiting."],
+      ["Why can it fail on modern computers?", "Compilers and CPUs may reorder independent reads and writes, which breaks the algorithm. Memory barriers prevent this."]
+    ]
+  },
+  {
+    id: 'semaphores', n: 7, title: 'Semaphores', part: 'Long Q', diff: 'hard', score: 5,
+    why: "The producer-consumer code has to be in exactly the right order. The blocking version of the semaphore, where the value can go negative, is easy to mix up with the simple version.",
+    nail: ["wait() and signal() definitions", "Producer-consumer with mutex = 1, empty = n, full = 0", "The blocking implementation and its problems"],
+    hook: "<b>Producer order:</b> check for space → lock → add → unlock → announce it's full.",
+    detail: '<pre>wait(S):   while (S &lt;= 0) ;  S--;\nsignal(S): S++;</pre>' +
+      '<pre>Shared: mutex = 1, empty = n, full = 0\n\nProducer:              Consumer:\ndo {                   do {\n  produce item           wait(full);\n  wait(empty);           wait(mutex);\n  wait(mutex);           remove item\n  add item               signal(mutex);\n  signal(mutex);         signal(empty);\n  signal(full);          consume item\n} while (true);        } while (true);</pre>' +
+      '<p style="margin:0;max-width:68ch">In the blocking version, wait() decrements the value and blocks the process if the value goes negative. signal() increments it and wakes one process if the value is still ≤ 0.</p>',
+    traps: ["Swapping wait(empty) and wait(mutex) in the producer causes DEADLOCK. This is a favourite exam question.", "Forgetting signal blocks others forever. Forgetting wait breaks mutual exclusion.", "Binary semaphore (0/1, acts like a mutex) vs counting semaphore (any non-negative value).", "Semaphores were invented by Dijkstra. Their error-prone use is why monitors were introduced."],
+    cards: [
+      ["What is a semaphore?", "An integer variable that is accessed only through two atomic operations, wait() and signal(), to synchronise processes."],
+      ["Define wait() and signal().", "wait(S): while (S <= 0) ; S--;   signal(S): S++;"],
+      ["Binary vs counting semaphore?", "A binary semaphore is only 0 or 1 and works like a mutex lock. A counting semaphore can be any non-negative value and controls a resource with several instances."],
+      ["What is busy waiting?", "Repeatedly checking a condition in a loop, which wastes CPU time. It is avoided by blocking the process in a waiting queue."],
+      ["Who invented semaphores?", "Edsger Dijkstra, in the 1960s."]
+    ]
+  },
+  {
+    id: 'sched3', n: 3, title: 'FCFS, SJF & Round Robin', part: 'Long Q', diff: 'hard', score: 5,
+    why: "This topic is about numbers. You need to draw Gantt charts and work out average waiting and turnaround times. One slip in the arithmetic changes every answer after it.",
+    nail: ["Draw all three Gantt charts for P1 = 24, P2 = 3, P3 = 3", "The waiting, turnaround and response time formulas", "The comparison table"],
+    hook: "<b>Formulas:</b> Turnaround = Completion − Arrival · Waiting = Turnaround − Burst",
+    detail: gantt('FCFS', 'avg waiting 17 ms', [['P1',0,24],['P2',24,27],['P3',27,30]], 30) +
+      gantt('SJF', 'avg waiting 3 ms', [['P2',0,3],['P3',3,6],['P1',6,30]], 30) +
+      gantt('Round Robin, q = 4', 'avg waiting 5.67 ms', [['P1',0,4],['P2',4,7],['P3',7,10],['P1',10,14],['P1',14,18],['P1',18,22],['P1',22,26],['P1',26,30]], 30) +
+      '<div class="tbl"><table><tr><th></th><th>FCFS</th><th>SJF</th><th>Round Robin</th></tr>' +
+      '<tr><td>Preemptive</td><td>No</td><td>Optional (SRTF)</td><td>Yes</td></tr>' +
+      '<tr><td>Avg waiting</td><td class="num">17 ms</td><td class="num">3 ms</td><td class="num">5.67 ms</td></tr>' +
+      '<tr><td>Avg turnaround</td><td class="num">27 ms</td><td class="num">13 ms</td><td class="num">15.67 ms</td></tr>' +
+      '<tr><td>Starvation</td><td>No</td><td>Yes</td><td>No</td></tr>' +
+      '<tr><td>Best for</td><td>Batch</td><td>Known bursts</td><td>Time-sharing</td></tr></table></div>',
+    traps: ["In RR, P1's waiting time is 30 − 24 = 6, not 0. Use the formula and don't count gaps by eye.", "Preemptive SJF is called SRTF (Shortest Remaining Time First).", "A very large quantum makes RR behave like FCFS. A very small one causes too many context switches.", "Convoy effect: short jobs stuck behind one long job in FCFS."],
+    cards: [
+      ["What is FCFS scheduling?", "First Come First Served: the first process to arrive gets the CPU first. It is non-preemptive and uses a FIFO queue."],
+      ["What is the convoy effect?", "In FCFS, short processes wait behind one long CPU-bound process, which lowers CPU and device utilisation."],
+      ["Why is SJF optimal?", "It gives the minimum average waiting time for a given set of processes."],
+      ["Main problem of SJF?", "The next CPU burst length can't be known in advance and has to be predicted. Long jobs may starve."],
+      ["What is a time quantum?", "A small fixed slice of CPU time, typically 10 to 100 ms, given to each process in Round Robin."],
+      ["Quantum very large or very small?", "Very large: RR behaves like FCFS. Very small: too many context switches, so overhead is high."]
+    ]
+  },
+  {
+    id: 'mutex', n: 2, title: 'Mutual Exclusion Algorithms', part: 'Long Q', diff: 'hard', score: 4,
+    why: "There are six different approaches, and each fails in a different way. Exam questions often ask which requirement a given method breaks.",
+    nail: ["All six methods in order", "The weakness of each method", "test_and_set code"],
+    hook: "<b>Pattern:</b> software (to understand), hardware (the base), semaphores and monitors (what programmers use).",
+    detail: '<div class="tbl"><table><tr><th>Method</th><th>Weakness</th></tr>' +
+      '<tr><td>Disable interrupts</td><td>Unsafe for user programs and fails on multiprocessors</td></tr>' +
+      '<tr><td>Strict alternation (turn)</td><td><b>Violates progress</b>: the processes must strictly take turns</td></tr>' +
+      '<tr><td>Peterson\'s</td><td>Works for 2 processes only and busy-waits</td></tr>' +
+      '<tr><td>test_and_set / compare_and_swap</td><td>No bounded waiting by itself</td></tr>' +
+      '<tr><td>Mutex lock (spinlock)</td><td>Wastes CPU while spinning</td></tr>' +
+      '<tr><td>Semaphores / monitors</td><td>Processes sleep instead of spinning. Semaphores are easy to misuse.</td></tr></table></div>' +
+      '<pre>do {\n    while (test_and_set(&amp;lock))\n        ;            // spin until lock was false\n    /* CRITICAL SECTION */\n    lock = false;\n} while (true);</pre>',
+    traps: ["Strict alternation DOES give mutual exclusion. What it breaks is progress.", "test_and_set returns the OLD value and sets the lock to true, all in one atomic step.", "Race condition: the result depends on the order in which processes access shared data."],
+    cards: [
+      ["What is mutual exclusion?", "Only one process at a time may execute in its critical section. All others must wait."],
+      ["Why is it needed?", "To prevent race conditions when processes access shared data or resources."],
+      ["Name some solutions.", "Software: strict alternation and Peterson's. Hardware: disabling interrupts, test_and_set and compare_and_swap. OS tools: mutex locks, semaphores and monitors."],
+      ["What is a race condition?", "A situation where the result depends on the order in which concurrent processes access shared data."]
+    ]
+  },
+  {
+    id: 'priority', n: 4, title: 'Priority Scheduling', part: 'Long Q', diff: 'hard', score: 4,
+    why: "It's a calculation question like the one above, plus two named problems with their fixes that are easy to swap around.",
+    nail: ["The 5-process Gantt chart (avg waiting = 8.2 ms)", "Starvation → aging", "Priority inversion → priority inheritance"],
+    hook: "<b>Pairs:</b> Starvation ↔ Aging · Inversion ↔ Inheritance",
+    detail: '<div class="tbl"><table><tr><th>Process</th><th>Burst</th><th>Priority</th><th>Waiting</th></tr>' +
+      '<tr><td>P1</td><td class="num">10</td><td class="num">3</td><td class="num">6</td></tr>' +
+      '<tr><td>P2</td><td class="num">1</td><td class="num">1</td><td class="num">0</td></tr>' +
+      '<tr><td>P3</td><td class="num">2</td><td class="num">4</td><td class="num">16</td></tr>' +
+      '<tr><td>P4</td><td class="num">1</td><td class="num">5</td><td class="num">18</td></tr>' +
+      '<tr><td>P5</td><td class="num">5</td><td class="num">2</td><td class="num">1</td></tr></table></div>' +
+      gantt('Non-preemptive priority (lower number = higher priority)', 'avg waiting 41 / 5 = 8.2 ms', [['P2',0,1],['P5',1,6],['P1',6,16],['P3',16,18],['P4',18,19]], 19),
+    traps: ["Read the question to see whether a lower number means a higher priority. It usually does.", "SJF is a special case of priority scheduling where the priority is the predicted burst length.", "Aging solves starvation. Priority inheritance solves priority inversion. Don't swap them."],
+    cards: [
+      ["What is priority scheduling?", "Each process has a priority number and the CPU goes to the highest priority, usually the smallest number. Equal priorities are served FCFS."],
+      ["What are its two types?", "Preemptive: a higher-priority arrival takes the CPU. Non-preemptive: the new process waits in the ready queue."],
+      ["What is starvation?", "Low-priority processes may wait forever because higher-priority processes keep arriving."],
+      ["What is aging?", "Gradually raising the priority of a process the longer it waits. It solves starvation."],
+      ["How are priorities assigned?", "Internally (time limits, memory needs, CPU/I/O ratio) or externally (importance, user type, payment)."]
+    ]
+  },
+  {
+    id: 'cs', n: 6, title: 'Critical Section Problem', part: 'Short Q', diff: 'mid', score: 3,
+    why: "Most of it is memorisation, but the exact wording of the progress requirement is subtle and often gets confused with bounded waiting.",
+    nail: ["The four sections: entry, critical, exit, remainder", "The three requirements, word for word"],
+    hook: "<b>The three rules:</b> one at a time · no blocking from outside · no waiting forever.",
+    detail: '<pre>do {\n    [ entry section ]   // request permission\n        CRITICAL SECTION\n    [ exit section ]    // release permission\n        remainder section\n} while (true);</pre>' +
+      '<div class="tbl"><table><tr><th>Requirement</th><th>Meaning</th></tr>' +
+      '<tr><td>Mutual exclusion</td><td>If Pi is inside its critical section, no other process can be inside theirs</td></tr>' +
+      '<tr><td>Progress</td><td>Only processes outside their remainder section decide who enters next, and the decision can\'t be postponed forever</td></tr>' +
+      '<tr><td>Bounded waiting</td><td>There is a limit on how many times others can enter after a process has asked to enter</td></tr></table></div>',
+    traps: ["Progress is about the decision not being blocked. Bounded waiting is about one process not being skipped forever.", "Preemptive kernels need critical-section protection. Non-preemptive kernels avoid the problem but are less responsive."],
+    cards: [
+      ["What is a critical section?", "The part of a process's code that accesses shared resources and must not be run by more than one process at a time."],
+      ["What is the critical section problem?", "Designing a protocol so processes can share data safely, with only one in its critical section at a time."],
+      ["The three requirements?", "Mutual exclusion, progress and bounded waiting."],
+      ["The four sections of a process?", "Entry section, critical section, exit section and remainder section."]
+    ]
+  },
+  {
+    id: 'sync', n: 8, title: 'Synchronization', part: 'Short Q', diff: 'mid', score: 3,
+    why: "You need to explain the counter++ race step by step, and monitors with condition variables are a new idea on top of semaphores.",
+    nail: ["The counter = 5 → 4 or 6 example", "The four tool families", "The three classic problems"],
+    hook: "<b>Why counter++ breaks:</b> it is three instructions (load, modify, store), and these can interleave between processes.",
+    detail: '<pre>counter = 5\nProducer: reg1 = counter   (5)\n          reg1 = reg1 + 1  (6)\nConsumer: reg2 = counter   (5)\n          reg2 = reg2 - 1  (4)\nProducer: counter = reg1   (6)\nConsumer: counter = reg2   (4)  ← should be 5</pre>' +
+      '<div class="tbl"><table><tr><th>Tool</th><th>Key idea</th></tr>' +
+      '<tr><td>Hardware</td><td>test_and_set, compare_and_swap, atomic variables, memory barriers</td></tr>' +
+      '<tr><td>Mutex lock</td><td>acquire() / release(). A lock that spins while waiting is a spinlock.</td></tr>' +
+      '<tr><td>Semaphore</td><td>wait() / signal(), binary or counting</td></tr>' +
+      '<tr><td>Monitor</td><td>Only one process is active inside at a time. Condition variables let a process wait inside it.</td></tr></table></div>',
+    traps: ["Classic problems: producer-consumer (bounded buffer), readers-writers and dining philosophers.", "Deadlock, starvation and priority inversion can still happen if synchronisation is used badly."],
+    cards: [
+      ["What is process synchronization?", "Coordinating cooperating processes so that shared data stays consistent."],
+      ["Why is it needed?", "To avoid race conditions and inconsistent data when processes access shared data at the same time."],
+      ["What are atomic operations?", "Operations that run as a single, uninterruptible unit. No other process can see them half-done."],
+      ["List some synchronization tools.", "Mutex locks, semaphores, monitors, condition variables, atomic variables, hardware instructions and memory barriers."]
+    ]
+  },
+  {
+    id: 'procsched', n: 10, title: 'Process Scheduling', part: 'Short Q', diff: 'mid', score: 3,
+    why: "There are many lists to keep straight: three schedulers, five states, six transitions, and which decision points are preemptive.",
+    nail: ["Long-term, medium-term and short-term schedulers", "The five states and their transitions", "Cases 2 and 3 are preemptive"],
+    hook: "<b>Schedulers by speed:</b> Long = minutes (admits jobs) · Medium = swaps · Short = milliseconds (picks the next process for the CPU).",
+    detail: '<pre>New ──admitted──▶ Ready ──dispatch──▶ Running ──exit──▶ Terminated\n                   ▲  ◀──interrupt/time-up──┘ │\n                   │                          │ I/O or event wait\n                   └──I/O done── Waiting ◀────┘</pre>' +
+      '<div class="tbl"><table><tr><th>A scheduling decision happens when a process…</th><th>Type</th></tr>' +
+      '<tr><td>1. Running → Waiting</td><td>Non-preemptive</td></tr>' +
+      '<tr><td>2. Running → Ready</td><td>Preemptive</td></tr>' +
+      '<tr><td>3. Waiting → Ready</td><td>Preemptive</td></tr>' +
+      '<tr><td>4. Terminates</td><td>Non-preemptive</td></tr></table></div>',
+    traps: ["The dispatcher switches context, switches to user mode and jumps to the right place in the program. The time it takes is the dispatch latency.", "A context switch is pure overhead: the old state is saved to the PCB and the new state is loaded.", "Queues: job queue, ready queue and device queues."],
+    cards: [
+      ["What is process scheduling?", "Choosing which process in the ready queue gets the CPU, to keep the CPU busy and share it fairly."],
+      ["Three levels of scheduling?", "The long-term (job) scheduler, the medium-term scheduler (swapper) and the short-term (CPU) scheduler."],
+      ["What is the dispatcher?", "The module that gives the CPU to the chosen process: it switches context, switches to user mode and jumps to the right location. The time this takes is the dispatch latency."],
+      ["What is a context switch?", "Saving the running process's state to its PCB and loading the next process's state. It is pure overhead."],
+      ["Preemptive vs non-preemptive?", "Non-preemptive: the CPU is released only when the process finishes or blocks. Preemptive: the OS can take the CPU away."],
+      ["What is a PCB?", "The Process Control Block: it holds the process state, program counter, registers, scheduling info, memory info and I/O status."]
+    ]
+  },
+  {
+    id: 'criteria', n: 11, title: 'Criteria for Scheduling', part: 'Short Q', diff: 'easy', score: 2,
+    why: "Five definitions. The only thing to watch is which ones to maximise and which to minimise.",
+    nail: ["Five criteria with their definitions", "Maximise 2, minimise 3"],
+    hook: "<b>Up:</b> Utilisation and Throughput. <b>Down:</b> the three Times (turnaround, waiting, response).",
+    detail: '<div class="tbl"><table><tr><th>Criterion</th><th>Definition</th><th>Goal</th></tr>' +
+      '<tr><td>CPU utilisation</td><td>How busy the CPU is (about 40–90% in real systems)</td><td>Max</td></tr>' +
+      '<tr><td>Throughput</td><td>Processes completed per unit of time</td><td>Max</td></tr>' +
+      '<tr><td>Turnaround</td><td>Completion − Arrival</td><td>Min</td></tr>' +
+      '<tr><td>Waiting</td><td>Turnaround − Burst (time spent in the ready queue)</td><td>Min</td></tr>' +
+      '<tr><td>Response</td><td>Time until the FIRST response, not the final output</td><td>Min</td></tr></table></div>',
+    traps: ["The scheduling algorithm affects only the waiting time, not the burst or I/O time.", "Response time means the first response, not the finished output."],
+    cards: [
+      ["Name the scheduling criteria.", "CPU utilisation, throughput, turnaround time, waiting time and response time."],
+      ["Define throughput.", "The number of processes that finish per unit of time."],
+      ["Define turnaround time.", "The total time from submitting a process to its completion (waiting + executing + I/O)."],
+      ["Define waiting time.", "The total time a process spends waiting in the ready queue."],
+      ["Define response time.", "The time from submitting a request until the first response is produced."],
+      ["Maximise vs minimise?", "Maximise CPU utilisation and throughput. Minimise turnaround, waiting and response time."]
+    ]
+  },
+  {
+    id: 'concurrent', n: 5, title: 'Concurrent Processes', part: 'Short Q', diff: 'easy', score: 2,
+    why: "Mostly definitions. It introduces race conditions, deadlock and starvation, which the harder topics build on.",
+    nail: ["Independent vs cooperating processes", "The three problems they cause", "Four reasons to allow cooperation"],
+    hook: "<b>Why cooperate?</b> Sharing information, Speeding up computation, Modularity, Convenience.",
+    detail: '',
+    traps: ["Concurrent doesn't have to mean parallel. Processes can also take turns (interleave) on a single CPU."],
+    cards: [
+      ["What are concurrent processes?", "Processes that make progress during overlapping time periods, either truly in parallel or interleaved on one CPU."],
+      ["Independent vs cooperating?", "An independent process can't affect or be affected by others. A cooperating process shares data and can affect or be affected by others."],
+      ["Why allow cooperating processes?", "Information sharing, computation speedup, modularity and convenience."],
+      ["What problems do they cause?", "Race conditions, deadlock and starvation."]
+    ]
+  },
+  {
+    id: 'intro', n: 9, title: 'Introduction to OS', part: 'Short Q', diff: 'easy', score: 1,
+    why: "Plain definitions and lists. Read it once and test yourself with the flashcards.",
+    nail: ["Seven OS functions", "Six OS types", "Kernel, system call, interrupt"],
+    hook: "<b>Two roles of an OS:</b> resource allocator and control program.",
+    detail: '',
+    traps: ["Goals of an OS: convenience, efficiency and the ability to evolve.", "Real-time OS: hard real-time (deadlines must never be missed) vs soft real-time."],
+    cards: [
+      ["What is an operating system?", "System software that manages the hardware and sits between the user or applications and the hardware."],
+      ["Goals of an OS?", "Convenience, efficiency and the ability to evolve."],
+      ["What is the kernel?", "The core of the OS. It runs at all times and has full control over the hardware."],
+      ["Types of OS?", "Single-user, network, distributed, multiprocessor, real-time and embedded."],
+      ["What is a system call?", "The interface a user program uses to request a service from the kernel."],
+      ["What is an interrupt?", "A signal to the CPU from hardware or software about an event that needs immediate attention."]
+    ]
+  }
+];
+
+var COLS = [
+  { key: 'hard', name: 'Hard', sub: 'Focus here first' },
+  { key: 'mid', name: 'Medium', sub: 'Know the wording' },
+  { key: 'easy', name: 'Easy', sub: 'Quick revision' }
+];
+var LABELS = ['Not started', 'Learning', 'Confident'];
+var KEY = 'os-board-status-v1';
+var state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function render() {
+  var board = document.getElementById('board');
+  board.innerHTML = COLS.map(function (c) {
+    var items = TOPICS.filter(function (t) { return t.diff === c.key; });
+    return '<section class="col ' + c.key + '" aria-label="' + c.name + ' topics"><div class="col-head"><h2>' + c.name + ' · ' + items.length + '</h2><span>' + c.sub + '</span></div>' +
+      items.map(function (t) {
+        var s = state[t.id] || 0;
+        var dots = '';
+        for (var i = 1; i <= 5; i++) dots += '<i class="' + (i <= t.score ? 'on' : '') + '"></i>';
+        return '<article class="card' + (s === 2 ? ' done' : '') + '">' +
+          '<div class="card-top"><div style="display:grid;gap:6px"><h3>' + esc(t.title) + '</h3>' +
+          '<div class="meta"><span class="tag part">' + t.part + '</span><span class="tag">Topic ' + t.n + '</span><span class="tag">' + t.cards.length + ' flashcards</span></div></div>' +
+          '<span class="dots" aria-label="Difficulty ' + t.score + ' of 5">' + dots + '</span></div>' +
+          '<p class="why">' + esc(t.why) + '</p>' +
+          '<ul class="nail">' + t.nail.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+          '<div class="hook">' + t.hook + '</div>' +
+          '<div class="actions"><button type="button" class="btn primary" data-open="' + t.id + '">Study &amp; flashcards</button>' +
+          '<button type="button" class="status" data-cycle="' + t.id + '" data-s="' + s + '" aria-label="Status: ' + LABELS[s] + '. Click to change.">' + LABELS[s] + '</button></div>' +
+          '</article>';
+      }).join('') + '</section>';
+  }).join('');
+  updateProgress();
+}
+
+function updateProgress() {
+  var conf = 0, learn = 0;
+  TOPICS.forEach(function (t) { var s = state[t.id] || 0; if (s === 2) conf++; else if (s === 1) learn++; });
+  document.getElementById('progText').textContent = conf + ' / ' + TOPICS.length + ' confident';
+  document.getElementById('progLearn').textContent = learn + ' learning';
+  document.getElementById('barConf').style.width = (conf / TOPICS.length * 100) + '%';
+  document.getElementById('barLearn').style.width = (learn / TOPICS.length * 100) + '%';
+}
+
+var dlg = document.getElementById('dlg');
+function openTopic(id) {
+  var t = TOPICS.filter(function (x) { return x.id === id; })[0];
+  var html = '<div class="dlg-head"><div style="display:grid;gap:6px"><h2 id="dlgTitle">' + esc(t.title) + '</h2><div class="meta"><span class="tag">' + t.part + '</span><span class="tag">Topic ' + t.n + '</span><span class="tag">Difficulty ' + t.score + ' / 5</span></div></div>' +
+    '<button type="button" class="btn" id="closeDlg">Close</button></div>' +
+    '<p style="margin:0;max-width:68ch">' + esc(t.why) + '</p>';
+  if (t.detail) html += '<section><h3>Key material</h3>' + t.detail + '</section>';
+  html += '<section><h3>Common mistakes</h3><ul class="traps">' + t.traps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></section>';
+  html += '<section><h3>Flashcards — try to answer before revealing</h3><div class="flash-tools"><button type="button" class="btn" id="revealAll">Reveal all</button><button type="button" class="btn" id="hideAll">Hide all</button></div><div class="flash">' +
+    t.cards.map(function (c, i) {
+      return '<div class="fc"><button type="button" aria-expanded="false" id="fc-' + t.id + '-' + i + '"><span>Q' + (i + 1) + '. ' + esc(c[0]) + '</span><span class="hint">Show answer</span></button><div class="ans">' + esc(c[1]) + '</div></div>';
+    }).join('') + '</div></section>';
+  document.getElementById('dlgBody').innerHTML = html;
+  dlg.showModal();
+  document.getElementById('closeDlg').onclick = function () { dlg.close(); };
+  document.getElementById('revealAll').onclick = function () { setAll(true); };
+  document.getElementById('hideAll').onclick = function () { setAll(false); };
+  dlg.querySelectorAll('.fc button').forEach(function (b) {
+    b.onclick = function () { toggle(b.parentNode, !b.parentNode.classList.contains('open')); };
+  });
+}
+function toggle(fc, open) {
+  fc.classList.toggle('open', open);
+  var b = fc.querySelector('button');
+  b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  b.querySelector('.hint').textContent = open ? 'Hide' : 'Show answer';
+}
+function setAll(open) { dlg.querySelectorAll('.fc').forEach(function (f) { toggle(f, open); }); }
+dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+
+document.getElementById('board').addEventListener('click', function (e) {
+  var o = e.target.closest('[data-open]');
+  if (o) { openTopic(o.getAttribute('data-open')); return; }
+  var c = e.target.closest('[data-cycle]');
+  if (c) { var id = c.getAttribute('data-cycle'); state[id] = ((state[id] || 0) + 1) % 3; save(); render(); var nb = document.querySelector('[data-cycle="' + id + '"]'); if (nb) nb.focus(); }
+});
+document.getElementById('resetBtn').onclick = function () { state = {}; save(); render(); };
+
+render();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import type { NonDeletedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import { recognize, type Shape } from '../ink/recognize';
 import { readHandwriting } from '../ink/handwriting';
+import { fontSizeForWriting } from '../ink/textSize';
 import { type P, chaikin, pca, rotate } from '../ink/geometry';
 import { type El, absPoints, boundsOf, centreOf, edgePoint, shapeAt } from './elements';
 
@@ -172,8 +173,11 @@ export function straightenStrokes(api: API, ids: Iterable<string>): number {
 
 export type TextResult = { text: string; alternatives: string[]; textId: string };
 
-/** Read the selected handwriting and replace it with neat text in the same place, same size and colour. */
-export async function strokesToText(api: API, ids: Iterable<string>, signal?: AbortSignal): Promise<TextResult | null> {
+/**
+ * Read the selected handwriting and replace it with neat text in the same place and colour. `scale` 1 makes the
+ * letters as tall as the writing; less makes them smaller (Help → Smart ink → Neat text size).
+ */
+export async function strokesToText(api: API, ids: Iterable<string>, scale = 1, signal?: AbortSignal): Promise<TextResult | null> {
   const want = new Set(ids);
   const strokes = api.getSceneElements().filter((e) => e.type === 'freedraw' && want.has(e.id));
   if (!strokes.length) return null;
@@ -181,10 +185,7 @@ export async function strokesToText(api: API, ids: Iterable<string>, signal?: Ab
   const candidates = await readHandwriting(inks, navigator.language?.slice(0, 2) || 'en', signal);
   if (!candidates.length) throw new Error('Nothing readable in that writing');
   const b = boundsOf(inks.flat());
-  // Letter height: the median height of the strokes, so one tall letter does not blow the size up.
-  const heights = inks.map((s) => boundsOf(s).h).sort((x, y) => x - y);
-  const letter = heights[Math.floor(heights.length / 2)] || b.h;
-  const fontSize = Math.max(14, Math.min(160, Math.round(Math.max(letter, b.h * 0.6) * 1.1)));
+  const fontSize = fontSizeForWriting(candidates[0], b.h, scale);
   const [text] = convertToExcalidrawElements([{
     type: 'text', x: b.minX, y: b.minY, text: candidates[0], fontSize, fontFamily: FONT_FAMILY.Excalifont,
     strokeColor: strokes[0].strokeColor, opacity: strokes[0].opacity, groupIds: strokes[0].groupIds,

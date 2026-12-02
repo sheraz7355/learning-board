@@ -86,7 +86,8 @@ export function Player({ elements, files, notes, background, dark, flowColour, s
 
   useEffect(() => {
     if (step === 0) { setPulse(new Set()); return; }
-    setPulse(new Set(elements.filter((e) => (eff.get(e.id) ?? 0) === step).map((e) => e.id)));
+    // `quiet` parts (a lesson's drawing, unless it asks to pulse) appear without the glow around them.
+    setPulse(new Set(elements.filter((e) => (eff.get(e.id) ?? 0) === step && e.customData?.quiet !== true).map((e) => e.id)));
     const t = setTimeout(() => setPulse(new Set()), 3200);
     return () => clearTimeout(t);
   }, [step, elements, eff]);
