@@ -69,9 +69,13 @@ export function BlockFrame({ block, index, pal, issues, stateKey, boardTerms = [
       {show === 'swap' && (
         <div className="lbx-swaps" role="group" aria-label="Other visuals for the same data">
           {swaps.map((f) => (
-            <button key={f.id} type="button" className="lbx-chip" onClick={() => { onSwap?.(f.id); setShow('none'); }} title={f.use}>
-              {f.name}{suggested.has(f.id) && <small>suggested</small>}
-            </button>
+            // A card, not a <button>: interactive previews contain buttons of their own (made inert here).
+            <div key={f.id} className="lbx-swap" onClick={() => { onSwap?.(f.id); setShow('none'); }} title={f.use}>
+              <div className="lbx-swap-pic" aria-hidden="true" inert>
+                <BlockVisual block={{ ...block, flavor: f.id }} pal={pal} width={360} still />
+              </div>
+              <button type="button" className="lbx-swap-name">{f.name}{suggested.has(f.id) && <small>suggested</small>}</button>
+            </div>
           ))}
         </div>
       )}

@@ -381,3 +381,24 @@ body { background: var(--lb-bg); color: var(--lb-ink); font-family: system-ui, -
 /* "Reading your writing…": room for the 20px thinking orb that joins after 2 s. */
 .lb-reading { display: inline-flex; align-items: center; gap: 6px; }
 .lb-reading canvas { flex: none; margin: -3px 0; }
+
+/* ── Canvas top bar: one quiet island that matches Excalidraw's own toolbar (its theme variables, so light and
+   dark follow the canvas). Groups: boards · add things · style and steps · play and help. ───────────────── */
+.excalidraw .lb-top {
+  gap: 2px; padding: 4px; border-radius: var(--border-radius-lg, 8px);
+  background: var(--island-bg-color, var(--lb-panel)); box-shadow: var(--shadow-island, 0 0 0 1px var(--lb-line));
+}
+.excalidraw .lb-top .lb-btn {
+  height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--text-primary-color, var(--lb-ink)); font-size: 13px; font-weight: 500;
+}
+.excalidraw .lb-top .lb-btn:hover { background: var(--button-hover-bg, var(--lb-soft)); }
+.excalidraw .lb-top .lb-btn:active { background: var(--button-active-bg, var(--lb-soft)); }
+.excalidraw .lb-top .lb-btn.on,
+.excalidraw .lb-top .lb-btn[aria-pressed='true'] { background: var(--color-surface-primary-container, var(--lb-soft)); color: var(--color-on-primary-container, var(--lb-ink)); }
+.excalidraw .lb-top .lb-btn:first-child { font-weight: 600; max-width: 240px; }
+.excalidraw .lb-top .lb-btn.primary { background: var(--lb-accent); color: #fff; padding: 0 14px; }
+.excalidraw .lb-top .lb-btn.primary:hover { background: #115e59; }
+.excalidraw .lb-top .lb-btn[aria-label='Help'] { width: 32px; padding: 0; color: var(--color-gray-60, var(--lb-muted)); }
+.lb-top-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--default-border-color, var(--lb-line)); flex: none; }
+@media (max-width: 900px) { .lb-top-sep { display: none; } }

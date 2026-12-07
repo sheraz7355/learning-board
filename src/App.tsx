@@ -30,7 +30,7 @@ import { ImportPanel } from './engine/view/ImportPanel';
 import { Gallery } from './engine/view/Gallery';
 import { toPayload } from './engine/ingest';
 import type { Block, LessonDoc } from './engine/types';
-import { sendToSketch } from './board/sketch';
+import { lessonToCanvas, sendToSketch } from './board/sketch';
 import { ThinkingOrb } from 'thinking-orbs';
 import { palFor, paletteVars } from './engine/view/render';
 
@@ -90,6 +90,10 @@ export default function App() {
   const [importing, setImporting] = useState<{ text: string } | null>(null);
   const [gallery, setGallery] = useState(false);
   const [docDark, setDocDark] = useState(docDarkPref);
+  // The side panels follow whatever the board in front of you uses (canvas theme or lesson theme), not the OS:
+  // a dark Mac with a light canvas otherwise gets black toolbar buttons and a black boards list on white paper.
+  const uiDark = board?.doc ? docDark : dark;
+  useEffect(() => { document.documentElement.dataset.theme = uiDark ? 'dark' : 'light'; }, [uiDark]);
   const [docToast, setDocToast] = useState<{ msg: string; open?: string } | null>(null);
   const [keys, setKeys] = useState<Bindings>(loadBindings);
   const keysRef = useRef(keys);
@@ -654,7 +658,7 @@ export default function App() {
     const cur = boardRef.current;
     setImporting(null);
     if (mode === 'replace' && cur?.doc) {
-      const b: Board = { ...cur, doc, docSource: source, updatedAt: Date.now() };
+      const b: Board = { ...cur, doc: { ...doc, ink: cur.doc.ink }, docSource: source, updatedAt: Date.now() };
       boardRef.current = b;
       setBoard(b);
       await saveBoard(b);
@@ -695,6 +699,24 @@ export default function App() {
       setDocToast({ msg: e instanceof Error ? `Could not send it: ${e.message}` : 'Could not send it' });
     }
   }, [tree, changeTree]);
+
+  // "Edit on canvas": the whole lesson on its drawing board, then open it.
+  const drawLesson = useCallback(async () => {
+    const cur = boardRef.current;
+    if (!cur?.doc) return;
+    try {
+      const r = await lessonToCanvas(cur);
+      if (!r) return;
+      if (r.created) {
+        const where = parentOf(tree, `b:${cur.id}`, ROOT);
+        if (where !== ROOT) changeTree((t) => move(t, [`b:${r.sketch.id}`], where));
+      }
+      setBoards(await listBoards());
+      await openById(r.sketch.id);
+    } catch (e) {
+      setDocToast({ msg: e instanceof Error ? `Could not open it on the canvas: ${e.message}` : 'Could not open it on the canvas' });
+    }
+  }, [tree, changeTree, openById]);
 
   // Leaving the canvas for a lesson board: forget the canvas API so nothing writes through it.
   useEffect(() => { if (board?.doc) setApi(null); }, [board?.id, board?.doc]);
@@ -777,10 +799,12 @@ export default function App() {
             dark={docDark}
             onDoc={(d) => void saveDoc(d)}
             onSend={(b) => void sendBlock(b)}
-            topbar={(
+            topbar={(drawButton) => (
               <>
                 <button type="button" className="lbx-btn" onClick={toggleExplorer} aria-pressed={explorer} title={`Your boards and lessons${keys.boards ? ` (${formatCombo(keys.boards)})` : ''}`} style={{ maxWidth: 280 }}>☰ <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{board.name}</span></button>
                 <span className="lbx-crumb" />
+                {drawButton}
+                <button type="button" className="lbx-btn" onClick={() => void drawLesson()} title="Open the whole lesson on a drawing board, with every drawing tool">✎ Edit on canvas</button>
                 <button type="button" className="lbx-btn" onClick={() => setImporting({ text: board.docSource ?? toPayload(board.doc!) })} title="See or edit the payload this lesson was made from">Edit source</button>
                 <button type="button" className="lbx-btn" onClick={() => setGallery(true)} title="Browse every visual a lesson can use">Visuals</button>
                 <button type="button" className="lbx-btn" onClick={() => { setDocDark((d) => { try { localStorage.setItem('lb:docTheme', d ? 'light' : 'dark'); } catch { /* private mode */ } return !d; }); }} aria-label={docDark ? 'Light theme' : 'Dark theme'} title={docDark ? 'Light theme' : 'Dark theme'}>{docDark ? '☀' : '☾'}</button>
@@ -802,10 +826,14 @@ export default function App() {
           renderTopRightUI={() => (
             <div className="lb-top">
               <button type="button" className={`lb-btn${explorer ? ' on' : ''}`} onClick={toggleExplorer} aria-pressed={explorer} title={`Your boards and lessons${hint('boards')}`}>☰ {board.name}</button>
+              {board.canvasFor && <button type="button" className="lb-btn" onClick={() => void openById(board.canvasFor!)} title="Back to the lesson this canvas was made from">↩ Lesson</button>}
+              <span className="lb-top-sep" aria-hidden="true" />
               <button type="button" className="lb-btn" onClick={() => setCmdOpen(true)} title="Add an array, list, tree, stack, queue, graph… (/)">＋ Blocks</button>
               <button type="button" className="lb-btn" onClick={() => setImporting({ text: '' })} title="Paste a lesson from Gemini or any AI: it becomes a lesson board">⇣ Import lesson</button>
+              <span className="lb-top-sep" aria-hidden="true" />
               <button type="button" className="lb-btn" onClick={() => setPanel((p) => (p === 'style' ? 'none' : 'style'))} title="Art style for the whole board">🎨 Style</button>
               <button type="button" className="lb-btn" onClick={() => setPanel((p) => (p === 'steps' ? 'none' : 'steps'))} title="Steps and what to say">Steps{stepInfo.last ? ` (${stepInfo.last})` : ''}</button>
+              <span className="lb-top-sep" aria-hidden="true" />
               <button type="button" className="lb-btn primary" onClick={() => void play()} title={`Play step by step${hint('play')}`}>▶ Play</button>
               <button type="button" className="lb-btn" onClick={() => setPanel((p) => (p === 'help' ? 'none' : 'help'))} aria-label="Help">?</button>
             </div>

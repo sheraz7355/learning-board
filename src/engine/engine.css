@@ -178,3 +178,44 @@
 /* "Create lesson board" sits inside a pulse-inner BorderBeam, which clips its box: draw the focus ring inside. */
 .lbx-cta-beam { display: inline-flex; border-radius: 8px; }
 .lbx-doc .lbx-cta-beam .lbx-btn:focus-visible { outline-offset: -4px; outline-color: var(--x-surface); }
+
+/* Swap visual: a live preview of every alternative, drawn with this block's own data. */
+.lbx-doc .lbx-swaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.lbx-doc .lbx-swap {
+  display: grid; grid-template-rows: 130px auto; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
+  border: 1px solid var(--x-grid); border-radius: 10px; background: var(--x-surface); color: var(--x-ink);
+}
+.lbx-doc .lbx-swap:hover { border-color: var(--x-axis); }
+.lbx-doc .lbx-swap:has(:focus-visible) { outline: 2px solid var(--x-accent); outline-offset: 1px; }
+.lbx-swap-pic { display: block; overflow: hidden; pointer-events: none; border-bottom: 1px solid var(--x-grid); }
+.lbx-swap-pic > * { width: 360px; transform: scale(0.52); transform-origin: top left; }
+.lbx-doc .lbx-swap-name { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; width: 100%; text-align: left; display: flex; gap: 6px; align-items: baseline; padding: 8px 10px; font-size: 12.5px; font-weight: 500; }
+.lbx-swap-name small { color: var(--x-ink2); font-weight: 400; }
+/* Blocks below the fold are laid out and painted only when you scroll near them. */
+.lbx-col > .lbx-block { content-visibility: auto; contain-intrinsic-size: auto 520px; }
+
+/* Drawing on the lesson: the ink layer covers the column; it only takes the pointer in draw mode. */
+.lbx-col { position: relative; }
+.lbx-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
+.lbx-ink.on { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.lbx-ink.on.tool-eraser { cursor: cell; }
+.lbx-shell.drawing .lbx-col { user-select: none; }
+.lbx-inkbar {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 15;
+  display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 12px;
+  background: var(--x-surface); border: 1px solid var(--x-axis); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  max-width: calc(100vw - 32px); overflow-x: auto;
+}
+.lbx-doc .lbx-inkbar button {
+  height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--x-ink);
+  font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.lbx-doc .lbx-inkbar button:hover:not(:disabled) { background: var(--x-grid); }
+.lbx-doc .lbx-inkbar button[aria-pressed='true'] { background: var(--x-grid); font-weight: 600; }
+.lbx-doc .lbx-inkbar button:disabled { opacity: 0.4; cursor: default; }
+.lbx-doc .lbx-inkbar button.done { background: var(--x-ink); color: var(--x-surface); margin-left: 4px; }
+.lbx-doc .lbx-inkbar .lbx-swatch { width: 26px; padding: 0; display: grid; place-items: center; }
+.lbx-doc .lbx-inkbar .lbx-swatch::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgba(0,0,0,0.15); }
+.lbx-doc .lbx-inkbar .lbx-swatch[aria-pressed='true']::after { box-shadow: 0 0 0 2px var(--x-surface), 0 0 0 3.5px var(--x-ink); }
+.lbx-inkbar-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--x-axis); flex: none; }
+@media print { .lbx-inkbar { display: none; } }

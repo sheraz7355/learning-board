@@ -39,6 +39,9 @@ export type Block = {
 /** A term the learner may not know: what it is (one plain sentence) and a concrete picture of it. */
 export type GlossaryEntry = { term: string; meaning: string; intuition?: string };
 
+export type InkColor = 'ink' | 'red' | 'blue' | 'green' | 'yellow';
+export type InkStroke = { tool: 'pen' | 'highlighter'; color: InkColor; w: number; pts: number[] };
+
 export type LessonDoc = {
   lb: typeof PAYLOAD_VERSION;
   title: string;
@@ -47,6 +50,8 @@ export type LessonDoc = {
   source?: string;
   /** Terms used across the whole board (highlighted in every block). */
   glossary?: GlossaryEntry[];
+  /** Your own drawing over the lesson (pen / highlighter), in lesson-column pixels. Never part of a payload. */
+  ink?: InkStroke[];
   blocks: Block[];
 };
 
