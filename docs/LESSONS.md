@@ -55,6 +55,7 @@ second. Lessons in `lessons/` are personal and not in git, except `00-welcome.js
 | `oneLine` | no | The answer in one plain sentence, shown under the title. |
 | `nodes` | yes | Boxes on the board. At most **12**; extra ones are dropped. |
 | `arrows` | no | Lines between nodes. At most **16**. |
+| `draw` | no | Free shapes for a picture of the thing itself (see Drawings). At most **200**. |
 | `steps` | no | The story, one screen at a time. At most **10**. With no steps, everything shows at once and `oneLine` is the narration. |
 
 ### Nodes
@@ -101,6 +102,44 @@ avoid boxes, other labels and other lines.
 | `labelAt` | no (extra) | Where the label sits along the arrow, 0.15–0.85 (default: automatic near the middle). |
 
 The arrow runs from the edge of one box to the edge of the other, with the head at `to`.
+
+Arrows (and the `draw` lines below) can also set how their dots look when they flow: `flowKind`
+(`dot`, `stream`, `comet`, `ants`, `wave`) and `flowColor` (`#rrggbb`). A node with `"quiz": true` hides under
+a "click to reveal" card in Play.
+
+### Drawings (`draw`, optional)
+
+For a picture of the thing itself (a glass tube, a circuit, a wheel), a lesson can add free shapes at board
+coordinates. Node boxes sit on top of them. Board units: a node's centre is at x = 160 + col × 350,
+y = 170 + row × 240; the title takes y 0–50. Up to 200 shapes. The discharge-tube lessons (30–33) use only
+drawings.
+
+```json
+"draw": [
+  { "id": "tube", "shape": "box", "group": "setup", "x": 160, "y": 250, "w": 1180, "h": 200, "round": true, "stroke": "#5f8db5", "fill": "#f1f7fc", "width": 3 },
+  { "id": "r1", "shape": "line", "group": "rays", "points": [[232, 295], [1300, 295]], "stroke": "#3b82f6", "dotted": true, "flowKind": "stream", "flowColor": "#3b82f6" },
+  { "shape": "text", "group": "setup", "x": 216, "y": 462, "text": "Cathode (−)", "align": "center", "size": 24, "color": "#1971c2" }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `shape` | `box`, `ellipse`, `diamond`, `line`, `arrow` or `text` (default `box`). |
+| `id` | For `show`, `flow`, `ok`, `cross`. Shares the namespace with nodes and arrows. |
+| `group` | A name for a set of shapes: `show: ["setup"]` shows them all, and they move together on the board. Do not reuse a node id. |
+| `x`, `y`, `w`, `h` | Top-left corner and size of a box, ellipse or diamond; for text, where it starts (see `align`). |
+| `points` | For `line` and `arrow`: two or more `[x, y]` board points. A line that ends where it starts is filled. |
+| `text` / `label` | A text's words; `label` puts words inside a box or ellipse or on an arrow. `\n` breaks a line. |
+| `size`, `font`, `color`, `align` | Font size (default 20); `"plain"` for a plain font (use it for small superscripts such as 10⁻¹⁹, whose minus nearly vanishes in handwriting); text colour; `left` (default), `center` or `right`: x is then the text's left edge, centre or right edge. |
+| `stroke`, `fill`, `width`, `opacity` | Line colour, fill (default none), line width (default 2), 0–100. Colours are `#rgb`/`#rrggbb` or `transparent`. |
+| `dashed`, `dotted`, `round`, `rough` | Line style; `round` gives a box rounded corners and turns a line's points into a smooth curve; `rough` 0–2 (default 1, hand-drawn). |
+| `head` | For arrows: `end` (default), `start`, `both`, `none`. |
+| `flowKind`, `flowColor` | How dots look when a step's `flow` lists this line or arrow, e.g. a `stream` of blue dots for a beam of electrons. |
+| `pulse` | `true` to glow around it when it appears in Play (drawings appear quietly by default, since one picture can be many shapes). |
+| `quiz` | `true` to hide it under a "click to reveal" card in Play. |
+
+Steps only add things. To make something seem to go away, draw a later shape over it (lesson 30 does this
+when the glowing tube goes dark).
 
 ### Steps
 

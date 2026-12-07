@@ -5,9 +5,10 @@
 import { loadFromBlob, serializeAsJSON } from '@excalidraw/excalidraw';
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types';
 import type { El } from './elements';
+import type { LessonDoc } from '../engine/types';
 import { makeZip, readZip } from './zip';
 
-export type BoardMeta = { id: string; name: string; createdAt: number; updatedAt: number; lessonId?: string };
+export type BoardMeta = { id: string; name: string; createdAt: number; updatedAt: number; lessonId?: string; kind?: 'doc' };
 export type Board = BoardMeta & {
   elements: readonly El[];
   appState: { viewBackgroundColor?: string; gridModeEnabled?: boolean };
@@ -16,6 +17,14 @@ export type Board = BoardMeta & {
   notes: string[];
   /** The art style chosen for this board (learn/styles.ts). */
   style?: string;
+  /** A lesson board (engine/): rendered as an editorial column of blocks instead of the drawing canvas. */
+  doc?: LessonDoc;
+  /** The text it was imported from, for "Edit source". */
+  docSource?: string;
+  /** For a drawing board made by "Send to canvas": the lesson board it belongs to. */
+  canvasFor?: string;
+  /** For a lesson board: the drawing board its blocks are sent to. */
+  sketch?: string;
 };
 
 const DB = 'learning-board';
@@ -66,7 +75,7 @@ export async function getBoard(id: string): Promise<Board | null> {
 export async function saveBoard(board: Board): Promise<void> {
   const d = await db();
   const tx = d.transaction(['meta', 'boards'], 'readwrite');
-  const meta: BoardMeta = { id: board.id, name: board.name, createdAt: board.createdAt, updatedAt: board.updatedAt, lessonId: board.lessonId };
+  const meta: BoardMeta = { id: board.id, name: board.name, createdAt: board.createdAt, updatedAt: board.updatedAt, lessonId: board.lessonId, kind: board.doc ? 'doc' : undefined };
   tx.objectStore('meta').put(meta);
   tx.objectStore('boards').put(board);
   await done(tx);
@@ -90,13 +99,13 @@ export function blankBoard(name = 'Untitled board'): Board {
 /** A board as a .excalidraw file, with the learning notes alongside (other apps simply ignore them). */
 export function boardToFile(board: Board): Blob {
   const base = JSON.parse(serializeAsJSON(board.elements as never, board.appState as Partial<AppState> as never, board.files, 'local'));
-  base.learningBoard = { name: board.name, notes: board.notes, style: board.style, lessonId: board.lessonId };
+  base.learningBoard = { name: board.name, notes: board.notes, style: board.style, lessonId: board.lessonId, doc: board.doc, docSource: board.docSource, canvasFor: board.canvasFor };
   return new Blob([JSON.stringify(base, null, 2)], { type: 'application/json' });
 }
 
 export async function boardFromFile(file: File): Promise<Board> {
   const text = await file.text();
-  let extra: { name?: string; notes?: string[]; style?: string; lessonId?: string } = {};
+  let extra: { name?: string; notes?: string[]; style?: string; lessonId?: string; doc?: LessonDoc; docSource?: string; canvasFor?: string } = {};
   try { extra = JSON.parse(text)?.learningBoard ?? {}; } catch { /* not ours: fine */ }
   const scene = await loadFromBlob(new Blob([text], { type: 'application/json' }), null, null);
   const b = blankBoard(extra.name || file.name.replace(/\.(excalidraw|json)$/i, '') || 'Imported board');
@@ -108,19 +117,24 @@ export async function boardFromFile(file: File): Promise<Board> {
     notes: Array.isArray(extra.notes) ? extra.notes.map(String) : [],
     style: typeof extra.style === 'string' ? extra.style : undefined,
     lessonId: typeof extra.lessonId === 'string' ? extra.lessonId : undefined,
+    doc: extra.doc && typeof extra.doc === 'object' && Array.isArray(extra.doc.blocks) ? extra.doc : undefined,
+    docSource: typeof extra.docSource === 'string' ? extra.docSource : undefined,
+    canvasFor: typeof extra.canvasFor === 'string' ? extra.canvasFor : undefined,
   };
 }
 
 /** A file name that works on Windows, Mac and Linux. */
 export const safeName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').trim().slice(0, 120) || 'board';
 
-/** Many boards in one .zip: one .excalidraw file each, numbered so they keep their order. */
-export async function boardsToZip(boards: Board[]): Promise<Blob> {
+/** Many boards in one .zip: one .excalidraw file each, numbered so they keep their order, inside their folders. */
+export async function boardsToZip(boards: Board[], paths: string[][] = []): Promise<Blob> {
   const used = new Set<string>();
   const pad = String(boards.length).length;
   const entries = await Promise.all(boards.map(async (b, i) => {
-    let name = `${String(i + 1).padStart(pad, '0')} ${safeName(b.name)}.excalidraw`;
-    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${String(i + 1).padStart(pad, '0')} ${safeName(b.name)} (${n}).excalidraw`;
+    const dir = (paths[i] ?? []).map(safeName).map((p) => `${p}/`).join('');
+    const num = String(i + 1).padStart(pad, '0');
+    let name = `${dir}${num} ${safeName(b.name)}.excalidraw`;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${dir}${num} ${safeName(b.name)} (${n}).excalidraw`;
     used.add(name.toLowerCase());
     return { name, data: new Uint8Array(await boardToFile(b).arrayBuffer()) };
   }));
@@ -128,22 +142,23 @@ export async function boardsToZip(boards: Board[]): Promise<Blob> {
     name: 'How to open.txt',
     data: new TextEncoder().encode(
       'These are Learning Board boards.\r\n\r\n'
-      + 'To open them all: in Learning Board, open Boards (top right) -> Open file... and pick this .zip file.\r\n'
-      + 'Each .excalidraw file also opens on its own, in Learning Board or on excalidraw.com.\r\n',
+      + 'To open them all: in Learning Board, open Boards (Shift+Tab, or the button at the top right) -> ⋯ -> Open file... and pick this .zip file.\r\n'
+      + 'Boards come back in the same folders. Each .excalidraw file also opens on its own, in Learning Board or on excalidraw.com.\r\n',
     ),
   });
   return makeZip(entries);
 }
 
-/** Every board inside a .zip (files that are not boards are skipped). */
-export async function boardsFromZip(file: Blob): Promise<Board[]> {
+/** Every board inside a .zip (files that are not boards are skipped), with the folders it was in. */
+export async function boardsFromZip(file: Blob): Promise<{ board: Board; path: string[] }[]> {
   const entries = (await readZip(file))
     .filter((e) => /\.(excalidraw|json)$/i.test(e.name) && !/(^|\/)(__MACOSX\/|\._)/.test(e.name))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  const out: Board[] = [];
+  const out: { board: Board; path: string[] }[] = [];
   for (const e of entries) {
-    const base = e.name.split('/').pop()!.replace(/^\d+ /, '');
-    try { out.push(await boardFromFile(new File([e.data as BlobPart], base))); } catch { /* not a board: skip */ }
+    const parts = e.name.split('/').filter(Boolean);
+    const base = parts.pop()!.replace(/^\d+ /, '');
+    try { out.push({ board: await boardFromFile(new File([e.data as BlobPart], base)), path: parts }); } catch { /* not a board: skip */ }
   }
   return out;
 }

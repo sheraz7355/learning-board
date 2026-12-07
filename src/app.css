@@ -95,7 +95,7 @@ body { background: var(--lb-bg); color: var(--lb-ink); font-family: system-ui, -
 .lb-hint { color: var(--lb-muted); font-size: 12.5px; line-height: 1.45; margin: 4px 0 10px; }
 .lb-field { display: grid; gap: 4px; margin-bottom: 10px; }
 .lb-field span { font-size: 12px; color: var(--lb-muted); }
-.lb-field input, .lb-steps textarea {
+.lb-field input, .lb-field select, .lb-steps textarea {
   font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--lb-line);
   background: var(--lb-bg); color: var(--lb-ink); width: 100%; box-sizing: border-box;
 }
@@ -228,7 +228,177 @@ body { background: var(--lb-bg); color: var(--lb-ink); font-family: system-ui, -
 .lb-zipbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin: 4px 0 6px; border-radius: 10px; background: var(--lb-soft); }
 .lb-zipbar .lb-check { margin: 0; align-items: center; }
 .lb-zipbar .lb-btn:disabled { opacity: 0.5; cursor: default; }
-.lb-panel h3.lb-listhead { margin: 12px 0 4px; }
+.lb-panel h3.lb-listhead { margin: 12px 0 4px; display: flex; align-items: center; gap: 6px; min-height: 30px; }
+.lb-listhead .lb-edit { font-size: 12.5px; font-weight: 600; padding: 6px 12px; }
 .lb-listhead .lb-check { margin: 0; align-items: center; font-size: 14px; font-weight: 700; }
 .lb-tick { flex: none; width: 16px; height: 16px; margin: 0 2px 0 6px; cursor: pointer; accent-color: var(--lb-accent); }
 .lb-check input { accent-color: var(--lb-accent); }
+
+/* Help → Keyboard shortcuts…: click a key, press new keys */
+.lb-keys { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.lb-keys li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.lb-keys-name { flex: 1; min-width: 0; font-size: 13.5px; }
+.lb-key {
+  font: inherit; font-size: 13px; font-weight: 600; min-width: 92px; box-sizing: border-box; padding: 6px 10px; text-align: center;
+  border: 1px solid var(--lb-line); border-bottom-width: 2px; border-radius: 8px; background: var(--lb-bg); color: var(--lb-ink); cursor: pointer;
+}
+.lb-key:hover { border-color: var(--lb-accent); }
+.lb-key.none { color: var(--lb-muted); font-weight: 400; font-style: italic; }
+.lb-key.rec { width: 92px; cursor: default; border-color: var(--lb-accent); outline: 2px solid var(--lb-accent); outline-offset: 1px; color: var(--lb-accent); font-weight: 600; }
+.lb-keys-reset { padding: 4px 6px; }
+.lb-keys-note { font-size: 12.5px; line-height: 1.45; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--lb-soft); }
+
+/* Dark mode darkens the toolbars and menus only. Excalidraw would also show the board (and the colour swatches)
+   through an inverting filter, so a colour picked in dark mode came back different in light mode. Without the
+   filter, what you see is the colour that is saved. For a dark board, use 🎨 Style → Chalkboard or Blueprint. */
+.excalidraw.excalidraw.theme--dark { --theme-filter: none; }
+
+/* "Pick any colour…" under the hex box in Excalidraw's colour popovers (see ui/colorWheel.ts) */
+.lb-wheel {
+  display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 5px 8px; border-radius: var(--border-radius-lg, 8px);
+  border: 1px solid var(--default-border-color, #ddd); cursor: pointer; font-size: 0.8rem; color: var(--text-primary-color, inherit);
+}
+.lb-wheel:hover { border-color: var(--color-primary, #6965db); }
+.lb-wheel input[type='color'] {
+  width: 26px; height: 26px; flex: none; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: none;
+  background-image: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+.lb-wheel input[type='color']::-webkit-color-swatch-wrapper { padding: 3px; }
+.lb-wheel input[type='color']::-webkit-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+.lb-wheel input[type='color']::-moz-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+
+/* Boards on the left: a file tree docked beside the board (it pushes the board over, never covers it) */
+.lb-app.with-explorer .lb-editor { left: var(--lb-explorer-w, 300px); }
+.lb-top .lb-btn.on { background: var(--lb-soft); border-color: var(--lb-accent); color: var(--lb-ink); }
+.lb-explorer {
+  position: absolute; left: 0; top: 0; bottom: 0; width: var(--lb-explorer-w, 300px); z-index: 7; box-sizing: border-box;
+  display: flex; flex-direction: column; background: var(--lb-panel); color: var(--lb-ink); border-right: 1px solid var(--lb-line);
+  font-size: 13.5px; user-select: none;
+}
+.lb-ex-head { display: flex; align-items: center; gap: 2px; padding: 10px 8px 6px 14px; }
+.lb-ex-head h2 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lb-muted); font-weight: 700; }
+.lb-ex-btn {
+  font: inherit; font-size: 17px; line-height: 1; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 7px; background: none; color: var(--lb-muted); cursor: pointer;
+}
+.lb-ex-btn:hover, .lb-ex-btn.on { background: var(--lb-soft); color: var(--lb-ink); }
+.lb-ex-btn:focus-visible { outline: 2px solid var(--lb-accent); outline-offset: -2px; }
+.lb-ex-btn .lb-t-icon { width: 17px; height: 17px; }
+.lb-ex-search { padding: 0 10px 8px; }
+.lb-ex-search input {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--lb-line); background: var(--lb-bg); color: var(--lb-ink); outline: none;
+}
+.lb-ex-search input:focus { border-color: var(--lb-accent); }
+.lb-ex-tip { margin: 0 10px 8px; padding: 10px 12px; border-radius: 10px; background: var(--lb-soft); border: 1px solid var(--lb-line); }
+.lb-ex-tip p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.lb-ex-tip div { display: flex; gap: 8px; align-items: center; }
+.lb-ex-tip .lb-btn { font-size: 12.5px; padding: 6px 10px; }
+.lb-ex-list { flex: 1; min-height: 0; overflow: auto; padding: 2px 6px 0; overscroll-behavior: contain; }
+.lb-ex-empty { padding: 8px 10px; }
+.lb-ex-end { min-height: 48px; margin: 4px 2px 8px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; color: var(--lb-muted); }
+.lb-ex-end.drop-into { outline: 2px dashed var(--lb-accent); outline-offset: -2px; }
+
+.lb-row-t {
+  position: relative; display: flex; align-items: center; gap: 4px; min-height: 28px; padding-right: 4px; border-radius: 7px;
+  cursor: pointer; outline: none; white-space: nowrap;
+}
+.lb-row-t:hover { background: var(--lb-soft); }
+.lb-row-t:focus-visible { box-shadow: inset 0 0 0 2px var(--lb-accent); }
+.lb-row-t.on { background: color-mix(in srgb, var(--lb-accent) 14%, transparent); }
+.lb-row-t.on .lb-t-name { font-weight: 650; }
+.lb-row-t.on::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 3px; background: var(--lb-accent); }
+.lb-row-t.broken { opacity: 0.5; cursor: default; }
+.lb-row-t.drop-into { background: color-mix(in srgb, var(--lb-accent) 18%, transparent); box-shadow: inset 0 0 0 2px var(--lb-accent); }
+.lb-row-t.drop-before::after, .lb-row-t.drop-after::after {
+  content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 2px; background: var(--lb-accent); pointer-events: none;
+}
+.lb-row-t.drop-before::after { top: -1px; }
+.lb-row-t.drop-after::after { bottom: -1px; }
+.lb-t-toggle { display: grid; place-items: center; width: 18px; height: 22px; flex: none; color: var(--lb-muted); border-radius: 5px; }
+.lb-t-toggle:hover { background: color-mix(in srgb, var(--lb-ink) 8%, transparent); }
+.lb-t-gap { width: 18px; flex: none; }
+.lb-t-chev { width: 14px; height: 14px; transition: transform 0.12s ease; }
+.lb-t-chev.open { transform: rotate(90deg); }
+.lb-t-icon { width: 16px; height: 16px; flex: none; color: var(--lb-muted); }
+.lb-t-icon.folder, .lb-t-icon.open { color: #b7791f; }
+.lb-t-icon.lesson { color: #2563eb; }
+.lb-row-t.on .lb-t-icon.board { color: var(--lb-accent); }
+.lb-t-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 5px 2px; line-height: 1.25; }
+.lb-t-name small { display: block; font-size: 11.5px; color: var(--lb-muted); overflow: hidden; text-overflow: ellipsis; }
+.lb-t-count { font-size: 11.5px; color: var(--lb-muted); min-width: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.lb-t-here { width: 7px; height: 7px; border-radius: 50%; background: var(--lb-accent); flex: none; }
+.lb-t-dot { width: 6px; height: 6px; border-radius: 50%; background: #2563eb; opacity: 0.6; flex: none; }
+.lb-t-more {
+  font: inherit; font-size: 16px; line-height: 1; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--lb-muted); cursor: pointer; flex: none; visibility: hidden;
+}
+.lb-row-t:hover .lb-t-more, .lb-row-t:focus-visible .lb-t-more, .lb-row-t.menu-on .lb-t-more { visibility: visible; }
+.lb-t-more:hover { background: color-mix(in srgb, var(--lb-ink) 8%, transparent); color: var(--lb-ink); }
+.lb-t-rename {
+  flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 3px 6px; margin: 1px 0; border-radius: 6px;
+  border: 1px solid var(--lb-accent); background: var(--lb-bg); color: var(--lb-ink); outline: none; user-select: text;
+}
+.lb-row-t .lb-confirm .lb-btn { font-size: 12px; padding: 5px 8px; }
+.lb-row-t .lb-tick { margin: 0 2px; }
+@media (hover: none) { .lb-t-more { visibility: visible; } }
+
+.lb-ex-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--lb-line); background: var(--lb-panel);
+}
+.lb-ex-bar .lb-check { margin: 0; align-items: center; }
+.lb-ex-bar select {
+  font: inherit; font-size: 12.5px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--lb-line); background: var(--lb-bg); color: var(--lb-ink); max-width: 130px;
+}
+.lb-ex-bar .lb-btn { font-size: 12.5px; padding: 7px 9px; }
+.lb-ex-resize { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: col-resize; z-index: 2; }
+.lb-ex-resize:hover, .lb-ex-resize:active { background: color-mix(in srgb, var(--lb-accent) 35%, transparent); }
+
+.lb-menu {
+  position: fixed; z-index: 30; min-width: 210px; max-width: 280px; max-height: min(420px, calc(100vh - 24px)); overflow: auto;
+  padding: 5px; border-radius: 10px; background: var(--lb-panel); color: var(--lb-ink); border: 1px solid var(--lb-line); box-shadow: var(--lb-shadow);
+  font-size: 13px; display: grid;
+}
+.lb-menu > button, .lb-menu > a {
+  font: inherit; text-align: left; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: 7px;
+  background: none; color: inherit; cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.lb-menu > button:hover:not(:disabled), .lb-menu > a:hover, .lb-menu > button:focus-visible { background: var(--lb-soft); outline: none; }
+.lb-menu > button:disabled { opacity: 0.45; cursor: default; }
+.lb-menu > button small, .lb-menu > a small { margin-left: auto; padding-left: 12px; color: var(--lb-muted); font-size: 11.5px; }
+.lb-menu > button.danger { color: #dc2626; }
+.lb-menu hr { border: 0; border-top: 1px solid var(--lb-line); margin: 4px 2px; }
+.lb-menu-head { padding: 6px 10px 4px; font-size: 11.5px; color: var(--lb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-menu-move > button { padding-top: 6px; padding-bottom: 6px; }
+
+/* Small screens: the tree slides over the board instead, and closes when you pick something */
+@media (max-width: 760px) {
+  .lb-app.with-explorer .lb-editor { left: 0; }
+  .lb-explorer { width: min(var(--lb-explorer-w, 300px), calc(100vw - 48px)); box-shadow: var(--lb-shadow); }
+  .lb-ex-resize { display: none; }
+}
+
+/* "Reading your writing…": room for the 20px thinking orb that joins after 2 s. */
+.lb-reading { display: inline-flex; align-items: center; gap: 6px; }
+.lb-reading canvas { flex: none; margin: -3px 0; }
+
+/* ── Canvas top bar: one quiet island that matches Excalidraw's own toolbar (its theme variables, so light and
+   dark follow the canvas). Groups: boards · add things · style and steps · play and help. ───────────────── */
+.excalidraw .lb-top {
+  gap: 2px; padding: 4px; border-radius: var(--border-radius-lg, 8px);
+  background: var(--island-bg-color, var(--lb-panel)); box-shadow: var(--shadow-island, 0 0 0 1px var(--lb-line));
+}
+.excalidraw .lb-top .lb-btn {
+  height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--text-primary-color, var(--lb-ink)); font-size: 13px; font-weight: 500;
+}
+.excalidraw .lb-top .lb-btn:hover { background: var(--button-hover-bg, var(--lb-soft)); }
+.excalidraw .lb-top .lb-btn:active { background: var(--button-active-bg, var(--lb-soft)); }
+.excalidraw .lb-top .lb-btn.on,
+.excalidraw .lb-top .lb-btn[aria-pressed='true'] { background: var(--color-surface-primary-container, var(--lb-soft)); color: var(--color-on-primary-container, var(--lb-ink)); }
+.excalidraw .lb-top .lb-btn:first-child { font-weight: 600; max-width: 240px; }
+.excalidraw .lb-top .lb-btn.primary { background: var(--lb-accent); color: #fff; padding: 0 14px; }
+.excalidraw .lb-top .lb-btn.primary:hover { background: #115e59; }
+.excalidraw .lb-top .lb-btn[aria-label='Help'] { width: 32px; padding: 0; color: var(--color-gray-60, var(--lb-muted)); }
+.lb-top-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--default-border-color, var(--lb-line)); flex: none; }
+@media (max-width: 900px) { .lb-top-sep { display: none; } }

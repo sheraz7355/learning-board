@@ -54,8 +54,21 @@ npm start
 | Ctrl/⌘ + Z | Undo. A perfected shape goes back to your original ink |
 | Scroll, pinch, Ctrl/⌘ + scroll | Move around and zoom; Space + drag pans |
 
-**☰ Boards** (top right) has your boards: new, rename, delete, **Download** (a `.excalidraw` file to keep or
-share; it also opens on excalidraw.com) and **Open file**. **?** shows all of this, plus two switches:
+**Boards** (**Shift+Tab**, or **☰** at the top right) open as a file tree on the left, beside the board:
+- **Folders:** make one with the folder button, then drag boards onto it, or use **⋯ → Move to…**. Folders can
+  hold folders. Drag between rows to put things in your own order. Removing a folder keeps what was inside it.
+- **Nothing jumps:** the list is never re-sorted by "last edited". Opening a board only highlights it, and the
+  tree comes back where you left it. Its folder opens by itself if needed.
+- **Tidy up:** boards named like lectures (`L4 · …`, `L13b · …`, `Lecture 7 …`) get a one-click offer to go into
+  *Lecture 1, Lecture 2…* folders, part a before part b. Lessons that share a prefix (`OS · …`) go together too.
+- **Find** (the box at the top): type `lecture 4` or `semaphore`; Enter opens the first match.
+- **Keyboard:** ↑ ↓ move, → / ← open and close folders, Enter opens, F2 renames, Esc closes.
+- **New board** goes in the folder you are in and asks for its name. **⋯** on a row: rename, move, download,
+  delete. **⋯** at the top: download this board, **Open file** (`.excalidraw` or `.zip`), **Select several** (move
+  them together, or download them as one `.zip` that keeps the folders).
+- A lesson you opened is one row (the lesson), not a second copy among your boards.
+
+**?** shows all of this, plus two switches:
 - **Hold to perfect:** on by default.
 - **Perfect every shape automatically:** off by default, so letters like O and l stay as you wrote them.
 
@@ -73,6 +86,26 @@ Four come with it (open them from ☰ Boards → Lessons): *How a web page reach
 made of*, *How Learning Board was built, step by step*, and *How a messy circle becomes perfect* (the shape
 recognizer's algorithm: resampling, the recursive RDP corner search, fitting). The format, and how a new lesson
 appears live, are in [docs/LESSONS.md](docs/LESSONS.md).
+
+## Lesson boards from any AI (Gemini, ChatGPT, Claude…)
+
+1. Once: **⇣ Import lesson → Copy AI rules**, and give that text to the AI (or attach
+   [`LEARNING_BOARD_SKILL.md`](LEARNING_BOARD_SKILL.md) to a Gemini Gem / custom instructions).
+2. Ask your question, then say **"format this for my learning board"**. It answers with one
+   ` ```learning-board ` block.
+3. Copy the whole answer and paste it on the board (⌘V / Ctrl+V), or **⇣ Import lesson**, or `/` → `import`.
+   It is read on this computer: no AI is called while it draws.
+
+You get a **lesson board**: a column of blocks, each one a visual picked from 100+ flavors (charts, systems
+diagrams, mental models, and interactive blocks like flashcards, quizzes, what-if sliders and code
+dissectors). Slightly broken JSON is repaired, a bad block shows as an error card while the rest still draw,
+and the board checks that no two blocks in a row use the same kind of visual. On each block: **Data** (the
+numbers as a table), **Swap visual** (another flavor for the same data), **Send to canvas** (adds it as an
+image to the lesson's own drawing board, to draw on). **Visuals** shows every flavor with an example.
+
+`npm run skill` rebuilds `LEARNING_BOARD_SKILL.md` from the registry (a test fails if it is out of date).
+The engine is in `src/engine/`: `ingest.ts` (extract → repair → validate → lint), `shapes.ts` (the data
+shapes), `flavors/` (the registry), `prims/` (the renderers), `view/` (the lesson view, import, gallery).
 
 ## For developers
 

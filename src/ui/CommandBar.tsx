@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BLOCK_HELP } from '../learn/blocks';
+import { useKeys } from './shortcuts';
 
 const HISTORY_KEY = 'lb:commands';
 const loadHistory = (): string[] => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; } };
 
 export function CommandBar({ onRun, onClose }: { onRun: (cmd: string) => string | null; onClose: () => void }) {
+  const { hint } = useKeys();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [history] = useState(loadHistory);
@@ -52,8 +54,10 @@ export function CommandBar({ onRun, onClose }: { onRun: (cmd: string) => string 
             <span>{what}</span>
           </li>
         ))}
-        <li><button type="button" onClick={() => run('tidy')}><code>tidy</code></button><span>line up the selected boxes (Alt+T)</span></li>
-        <li><button type="button" onClick={() => run('clean')}><code>clean</code></button><span>perfect every rough shape (Alt+C)</span></li>
+        <li><button type="button" onClick={() => run('tidy')}><code>tidy</code></button><span>line up the selected boxes{hint('tidy')}</span></li>
+        <li><button type="button" onClick={() => run('clean')}><code>clean</code></button><span>perfect every rough shape{hint('clean')}</span></li>
+        <li><button type="button" onClick={() => run('import')}><code>import</code></button><span>paste a lesson from Gemini or any AI</span></li>
+        <li><button type="button" onClick={() => run('visuals')}><code>visuals</code></button><span>browse the lesson visuals</span></li>
       </ul>
       <p className="lb-hint">Enter adds it in the middle of the screen · ↑ earlier commands · Esc closes</p>
     </div>

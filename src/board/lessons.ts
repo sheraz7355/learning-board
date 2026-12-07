@@ -7,10 +7,19 @@ import { convertToExcalidrawElements, FONT_FAMILY, ROUNDNESS } from '@excalidraw
 import { type El, edgePoint } from './elements';
 
 export type LessonRow = { id: string; title?: string; error?: string; updatedAt?: number };
-type Node = { id: string; label?: string; sub?: string; col?: number; row?: number; kind?: string };
-type Arrow = { id?: string; from: string; to: string; label?: string; dashed?: boolean; bend?: number };
+type Flowing = { flowKind?: string; flowColor?: string };
+type Node = { id: string; label?: string; sub?: string; col?: number; row?: number; kind?: string; quiz?: boolean };
+type Arrow = Flowing & { id?: string; from: string; to: string; label?: string; dashed?: boolean; bend?: number };
+/** A free shape drawn at board coordinates: a picture of the thing itself, next to (or instead of) boxes. */
+type Draw = Flowing & {
+  id?: string; shape?: string; group?: string;
+  x?: number; y?: number; w?: number; h?: number; points?: number[][];
+  text?: string; label?: string; size?: number; align?: string; font?: string; color?: string;
+  stroke?: string; fill?: string; width?: number; dashed?: boolean; dotted?: boolean; round?: boolean;
+  rough?: number; opacity?: number; head?: string; pulse?: boolean; quiz?: boolean;
+};
 type Step = { say?: string; show?: string[]; flow?: string[]; cross?: string[]; ok?: string[] };
-export type Lesson = { title?: string; oneLine?: string; nodes?: Node[]; arrows?: Arrow[]; steps?: Step[] };
+export type Lesson = { title?: string; oneLine?: string; nodes?: Node[]; arrows?: Arrow[]; draw?: Draw[]; steps?: Step[] };
 
 export async function fetchLessons(): Promise<LessonRow[]> {
   try {
@@ -56,6 +65,7 @@ export function lessonToBoard(lesson: Lesson): { elements: El[]; notes: string[]
   const nodes = (lesson.nodes ?? []).slice(0, 12);
   const arrows = (lesson.arrows ?? []).slice(0, 16);
   const steps = (lesson.steps ?? []).slice(0, 10);
+  const drawings = (Array.isArray(lesson.draw) ? lesson.draw : []).slice(0, 200).filter((d) => d && typeof d === 'object');
   const nodeIds = new Set(nodes.map((n) => n.id));
 
   // Steps are cumulative: an element appears in the first step that shows it; never shown = step 1.
@@ -79,6 +89,48 @@ export function lessonToBoard(lesson: Lesson): { elements: El[]; notes: string[]
       type: 'text', x: 60, y: 0, text: lesson.title, fontSize: 38, fontFamily: FONT_FAMILY.Excalifont, strokeColor: INK,
     });
   }
+  // Free shapes go first, so boxes and arrows sit on top of them. A shape appears in the first step that
+  // shows its id, or else its group's name.
+  const anchored: { id: string; x: number; align: string }[] = []; // texts placed by their centre or right edge
+  drawings.forEach((d, i) => {
+    const type = SHAPES[d.shape ?? 'box'];
+    if (!type) return;
+    const id = d.id ?? `draw${i + 1}`;
+    const s = steps.length ? firstShown.get(id) ?? (d.group ? firstShown.get(d.group) : undefined) ?? 1 : 0;
+    const font = d.font === 'plain' ? FONT_FAMILY.Nunito : FONT_FAMILY.Excalifont;
+    const size = clamp(num(d.size, 20), 8, 96);
+    const base = {
+      id, strokeColor: colour(d.stroke, INK), backgroundColor: colour(d.fill, 'transparent'), fillStyle: 'solid',
+      strokeWidth: clamp(num(d.width, 2), 0.5, 16), roughness: clamp(num(d.rough, 1), 0, 2),
+      strokeStyle: d.dotted ? 'dotted' : d.dashed ? 'dashed' : 'solid', opacity: clamp(num(d.opacity, 100), 0, 100),
+      groupIds: d.group ? [`g-${d.group}`] : [],
+      customData: learning(s, flowAt.get(id), marks.get(id), { ...flowLook(d), quiet: !d.pulse || undefined, cover: d.quiz || undefined }),
+    };
+    const x = num(d.x, 0), y = num(d.y, 0);
+    if (type === 'text') {
+      const align = d.align === 'center' || d.align === 'right' ? d.align : 'left';
+      if (align !== 'left') anchored.push({ id, x, align });
+      skeleton.push({ ...base, type, x, y, text: d.text ?? d.label ?? '', fontSize: size, fontFamily: font, textAlign: align, strokeColor: colour(d.color ?? d.stroke, INK) });
+    } else if (type === 'line' || type === 'arrow') {
+      const pts = (d.points ?? []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if (pts.length < 2) return;
+      const [x0, y0] = pts[0];
+      const head = d.head ?? (type === 'arrow' ? 'end' : 'none');
+      skeleton.push({
+        ...base, type, x: x0, y: y0, points: pts.map(([px, py]) => [px - x0, py - y0]),
+        roundness: d.round ? { type: ROUNDNESS.PROPORTIONAL_RADIUS } : null,
+        startArrowhead: head === 'start' || head === 'both' ? 'arrow' : null,
+        endArrowhead: head === 'end' || head === 'both' ? 'arrow' : null,
+        label: d.label ? { text: d.label, fontSize: size, fontFamily: font, strokeColor: colour(d.color, '#5a636c') } : undefined,
+      });
+    } else {
+      skeleton.push({
+        ...base, type, x, y, width: Math.max(1, num(d.w, 100)), height: Math.max(1, num(d.h, 60)),
+        roundness: d.round && type === 'rectangle' ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : null,
+        label: d.label ? { text: d.label, fontSize: size, fontFamily: font, strokeColor: colour(d.color, INK) } : undefined,
+      });
+    }
+  });
   for (const n of nodes) {
     const k = KIND[n.kind ?? 'server'] ?? KIND.server;
     let col = Math.max(0, Math.min(4, Math.round(n.col ?? 0)));
@@ -93,7 +145,7 @@ export function lessonToBoard(lesson: Lesson): { elements: El[]; notes: string[]
       backgroundColor: k.bg, fillStyle: 'solid', strokeColor: INK, strokeWidth: 2, roughness: 1,
       roundness: k.type === 'rectangle' ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : null,
       label: { text, fontSize: 19, fontFamily: FONT_FAMILY.Excalifont, strokeColor: INK },
-      customData: learning(stepFor(n.id), undefined, marks.get(n.id)),
+      customData: learning(stepFor(n.id), undefined, marks.get(n.id), { cover: n.quiz || undefined }),
     });
   }
   arrows.forEach((a, i) => {
@@ -118,18 +170,40 @@ export function lessonToBoard(lesson: Lesson): { elements: El[]; notes: string[]
       strokeStyle: a.dashed ? 'dashed' : 'solid', endArrowhead: 'arrow',
       start: { id: a.from }, end: { id: a.to },
       label: a.label ? { text: a.label, fontSize: 17, fontFamily: FONT_FAMILY.Excalifont, strokeColor: '#5a636c' } : undefined,
-      customData: learning(s, flowAt.get(id), undefined),
+      customData: learning(s, flowAt.get(id), undefined, flowLook(a)),
     });
   });
-  const elements = convertToExcalidrawElements(skeleton as never, { regenerateIds: false }) as El[];
+  let elements = convertToExcalidrawElements(skeleton as never, { regenerateIds: false }) as El[];
+  // A text's width is known only once it is measured: now move centred and right-aligned ones into place.
+  if (anchored.length) {
+    const at = new Map(anchored.map((a) => [a.id, a]));
+    elements = elements.map((e) => {
+      const a = at.get(e.id);
+      return a ? ({ ...e, x: a.x - (a.align === 'center' ? e.width / 2 : e.width) } as El) : e;
+    });
+  }
   const notes = [lesson.oneLine ?? '', ...steps.map((s) => s.say ?? '')];
   return { elements, notes };
 }
 
-function learning(step: number, flowAt?: number[], marks?: Record<number, 'ok' | 'cross'>) {
+const SHAPES: Record<string, 'rectangle' | 'ellipse' | 'diamond' | 'line' | 'arrow' | 'text'> = {
+  box: 'rectangle', ellipse: 'ellipse', diamond: 'diamond', line: 'line', arrow: 'arrow', text: 'text',
+};
+const FLOW_KINDS = new Set(['dot', 'stream', 'comet', 'ants', 'wave']);
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const colour = (v: unknown, d: string) => (typeof v === 'string' && /^(#[0-9a-f]{3,8}|transparent)$/i.test(v.trim()) ? v.trim() : d);
+/** How dots flow along an arrow or line (the board's own Flow kinds and colours). */
+const flowLook = (f: Flowing) => ({
+  flowStyle: f.flowKind && FLOW_KINDS.has(f.flowKind) ? f.flowKind : undefined,
+  flowColor: f.flowColor ? colour(f.flowColor, '') || undefined : undefined,
+});
+
+function learning(step: number, flowAt?: number[], marks?: Record<number, 'ok' | 'cross'>, extra?: Record<string, unknown>) {
   const d: Record<string, unknown> = {};
   if (step) d.step = step;
   if (flowAt?.length) d.flowAt = flowAt;
   if (marks) d.markAt = marks;
+  for (const [k, v] of Object.entries(extra ?? {})) if (v !== undefined) d[k] = v;
   return Object.keys(d).length ? d : undefined;
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Waits for a question from the whiteboard page that has no answer yet.
-//   node /Users/apple/learning-board/wait-question.mjs [--timeout <seconds>]
+//   node /Users/apple/Personal/learning-board/wait-question.mjs [--timeout <seconds>]
 // Prints the unanswered questions (oldest first) as one JSON line on stdout and exits 0 —
 // at once if some are already waiting. With --timeout, prints [] and exits 2 when time runs out.
 // Exit 1 = bad arguments. Plain Node, no dependencies; reads files only, needs no server.
